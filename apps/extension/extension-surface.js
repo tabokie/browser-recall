@@ -158,12 +158,27 @@
       right: var(--br-highlight-side-padding, 0px);
       bottom: 9px;
     }
+
+    .highlight-item.delete-while-editing .highlight-note-row:empty {
+      display: none;
+    }
+
+    /* Edit and Delete take turns in the same space beside the quote. */
+    .highlight-item.delete-while-editing:not(.is-editing) .note-action-btn.delete {
+      visibility: hidden;
+    }
+
+    .highlight-item.delete-while-editing .highlight-edit-action.edit {
+      top: 9px;
+      bottom: auto;
+    }
   `;
 
   const HIGHLIGHT_ICON_EDIT =
     '<svg data-icon="edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 1.5l3 3L5 14H2v-3z"/></svg>';
+  // A 14-unit viewBox needs a 1.3125-unit stroke to match the 16-unit checkmark.
   const HIGHLIGHT_ICON_DELETE =
-    '<svg data-icon="delete" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg>';
+    '<svg data-icon="trash" viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1.3125" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.75h11M6 4.75V3h4v1.75M4 4.75l.75 8.5h6.5l.75-8.5"/></svg>';
   const HIGHLIGHT_ICON_CONFIRM =
     '<svg data-icon="checkmark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg>';
 
@@ -190,7 +205,10 @@
     return excerpt;
   }
 
-  function highlightEntryHtml(note, labels = {}) {
+  function highlightEntryHtml(
+    note,
+    { deleteTitle = '', editTitle = '', deleteWhileEditing = false } = {},
+  ) {
     const quoteLines = formatHighlightExcerpt(note.excerpt)
       .split('\n')
       .map(
@@ -201,13 +219,13 @@
     const noteDisplay = note.note
       ? `<span class="highlight-note-text">${escapeHtml(note.note)}</span>`
       : '';
-    return `<div class="highlight-item" data-note-slug="${escapeHtml(note.slug)}">
+    return `<div class="highlight-item${deleteWhileEditing ? ' delete-while-editing' : ''}" data-note-slug="${escapeHtml(note.slug)}">
       <div class="highlight-quote-row note-display-row">
         <div class="highlight-quote">${quoteLines}</div>
-        <button class="note-action-btn delete" title="${escapeHtml(labels.deleteTitle || '')}">${HIGHLIGHT_ICON_DELETE}</button>
+        <button class="note-action-btn delete" title="${escapeHtml(deleteTitle)}">${HIGHLIGHT_ICON_DELETE}</button>
       </div>
       <div class="highlight-note-row note-display-row">${noteDisplay}</div>
-      <button class="note-action-btn highlight-edit-action edit" title="${escapeHtml(labels.editTitle || '')}">${HIGHLIGHT_ICON_EDIT}</button>
+      <button class="note-action-btn highlight-edit-action edit" title="${escapeHtml(editTitle)}">${HIGHLIGHT_ICON_EDIT}</button>
     </div>`;
   }
 

@@ -63,13 +63,13 @@ import { applyTheme } from './theme.js';
 import { justifyBookParagraph } from './book-typesetting.js';
 import {
   DETAIL_ICON_EDIT,
-  DETAIL_ICON_DELETE,
+  DETAIL_ICON_TRASH,
   detailNoteContentHtml,
   highlightHistoryTextHtml,
   highlightHistoryEntryHtml,
   highlightHistoryDayHtml,
   highlightHistoryPageGroupHtml,
-  formatHighlightHistoryDate,
+  groupHighlightHistory,
 } from './book-elements.js';
 import {
   canonicalRegisteredLocale,
@@ -2803,6 +2803,7 @@ const HIGHLIGHT_HISTORY_TEXT_SELECTOR =
   '.highlight-history-entry .detail-note-excerpt, .highlight-history-entry .detail-note-content';
 const highlightHistoryState = {
   renderSequence: 0,
+  refreshAnchor: null,
   items: [],
   renderedCount: 0,
   seenNoteSlugs: new Set(),
@@ -2864,57 +2865,54 @@ function disableGlobalVirtualScrollerForDirectRender() {
   container.style.paddingBottom = '';
 }
 
-function appendHighlightHistoryDay(list, dateLabel) {
+function getHighlightHistoryDay(list, dateLabel) {
+  const currentDay = list.lastElementChild;
+  if (currentDay?.dataset.highlightHistoryDate === dateLabel) return currentDay;
   list.insertAdjacentHTML('beforeend', highlightHistoryDayHtml(dateLabel));
   return list.lastElementChild;
 }
 
-function getHighlightHistoryDay(list, dateLabel) {
-  const currentDay = list.lastElementChild;
-  return currentDay?.dataset.highlightHistoryDate === dateLabel
-    ? currentDay
-    : appendHighlightHistoryDay(list, dateLabel);
-}
-
-function appendHighlightHistoryPageGroup(dayEntries, item) {
-  dayEntries.insertAdjacentHTML(
-    'beforeend',
-    highlightHistoryPageGroupHtml(item, {
-      timeLabel: formatTime(item.createdAt),
-    }),
-  );
-  return dayEntries.lastElementChild;
-}
-
-function getHighlightHistoryPageGroup(daySection, item) {
-  const dayEntries = daySection.querySelector('.highlight-history-day-entries');
-  const existingGroup = [...dayEntries.children].find(
-    (group) => group.dataset.highlightHistoryPageUrl === item.page.url,
-  );
-  return existingGroup || appendHighlightHistoryPageGroup(dayEntries, item);
-}
-
-function appendHighlightHistoryItems(list, items) {
+function insertHighlightHistoryItems(list, items) {
   const entries = [];
-  const pageGroups = new Set();
-  for (const item of items) {
-    const dateLabel = formatHighlightHistoryDate(item.createdAt);
+  const range = document.createRange();
+  const labels = {
+    deleteLabel: tr('extensionDeleteHighlight', 'Delete highlight'),
+    editLabel: tr('extensionEditNote', 'Edit note'),
+  };
+  for (const { dateLabel, pageGroups } of groupHighlightHistory(items)) {
     const daySection = getHighlightHistoryDay(list, dateLabel);
-    const pageGroup = getHighlightHistoryPageGroup(daySection, item);
-    const pageEntries = pageGroup.querySelector(
-      '.highlight-history-page-entries',
+    const dayEntries = daySection.querySelector(
+      '.highlight-history-day-entries',
     );
-    pageEntries.insertAdjacentHTML(
-      'beforeend',
-      highlightHistoryEntryHtml(item, {
-        deleteLabel: tr('extensionDeleteHighlight', 'Delete highlight'),
-        editLabel: tr('extensionEditNote', 'Edit note'),
-      }),
-    );
-    entries.push(pageEntries.lastElementChild);
-    pageGroups.add(pageGroup);
+    const firstRenderedGroup = dayEntries.firstElementChild;
+    for (const group of pageGroups) {
+      const [oldest] = group;
+      const timeLabel = formatTime(oldest.createdAt);
+      let pageGroup = firstRenderedGroup;
+      // Only the group at the batch boundary can continue a rendered group.
+      if (
+        group === pageGroups.at(-1) &&
+        firstRenderedGroup?.dataset.highlightHistoryPageUrl === oldest.page.url
+      ) {
+        pageGroup.querySelector('.highlight-history-time').textContent =
+          timeLabel;
+      } else {
+        pageGroup = range.createContextualFragment(
+          highlightHistoryPageGroupHtml(group.at(-1), { timeLabel }),
+        ).firstElementChild;
+        dayEntries.insertBefore(pageGroup, firstRenderedGroup);
+        bindHighlightHistoryPageTitles(pageGroup);
+      }
+      const fragment = range.createContextualFragment(
+        group.map((item) => highlightHistoryEntryHtml(item, labels)).join(''),
+      );
+      entries.push(...fragment.children);
+      pageGroup
+        .querySelector('.highlight-history-page-entries')
+        .prepend(fragment);
+    }
   }
-  return { entries, pageGroups };
+  return entries;
 }
 
 function renderHighlightHistoryEmptyState(container) {
@@ -2943,6 +2941,24 @@ function nextPaint() {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+function captureHighlightHistoryAnchor(main, container) {
+  const scrollTop = main.scrollTop;
+  if (!scrollTop) return null;
+  const viewport = main.getBoundingClientRect();
+  for (const entry of container.querySelectorAll('.highlight-history-entry')) {
+    const bounds = entry.getBoundingClientRect();
+    if (bounds.top >= viewport.bottom) break;
+    if (bounds.bottom > viewport.top) {
+      return {
+        noteSlug: entry.dataset.noteSlug,
+        offset: bounds.top - viewport.top,
+        scrollTop,
+      };
+    }
+  }
+  return null;
+}
+
 function renderNextHighlightHistoryBatch(
   batchSize = HIGHLIGHT_HISTORY_BATCH_SIZE,
 ) {
@@ -2958,7 +2974,18 @@ function renderNextHighlightHistoryBatch(
     highlightHistoryState.renderedCount + batchSize,
     highlightHistoryState.items.length,
   );
-  const appended = appendHighlightHistoryItems(
+  const main = list.closest('.main');
+  if (
+    highlightHistoryState.refreshAnchor &&
+    highlightHistoryState.refreshAnchor.scrollTop !== main.scrollTop
+  ) {
+    highlightHistoryState.refreshAnchor = null;
+  }
+  // A scroll during loading makes the currently visible highlight the anchor.
+  const anchor =
+    highlightHistoryState.refreshAnchor ??
+    captureHighlightHistoryAnchor(main, list);
+  const entries = insertHighlightHistoryItems(
     list,
     highlightHistoryState.items.slice(
       highlightHistoryState.renderedCount,
@@ -2968,12 +2995,20 @@ function renderNextHighlightHistoryBatch(
   highlightHistoryState.renderedCount = nextCount;
   // Keep incremental rendering incremental: rebuilding earlier Justif DOM
   // makes batching quadratic and can invalidate an active text selection.
-  for (const entry of appended.entries) {
+  for (const entry of entries) {
     bindNoteDeleteButtons(entry);
     applyHighlightHistoryJustification(entry);
   }
-  for (const pageGroup of appended.pageGroups) {
-    bindHighlightHistoryPageTitles(pageGroup);
+  if (anchor) {
+    const entry = list.querySelector(
+      `.highlight-history-entry[data-note-slug="${CSS.escape(anchor.noteSlug)}"]`,
+    );
+    if (entry) {
+      const offset =
+        entry.getBoundingClientRect().top - main.getBoundingClientRect().top;
+      main.scrollTop += offset - anchor.offset;
+      anchor.scrollTop = main.scrollTop;
+    }
   }
 }
 
@@ -3017,6 +3052,16 @@ async function showHighlightsHistory({
   disableGlobalVirtualScrollerForDirectRender();
 
   const container = document.getElementById('results');
+  if (!preserveScroll) {
+    highlightHistoryState.refreshAnchor = null;
+  } else if (
+    highlightHistoryState.refreshAnchor?.scrollTop !== main.scrollTop
+  ) {
+    highlightHistoryState.refreshAnchor = captureHighlightHistoryAnchor(
+      main,
+      container,
+    );
+  }
   if (preserveScroll) container.style.minHeight = `${container.offsetHeight}px`;
   else container.style.minHeight = '';
   destroyHighlightHistoryJustification();
@@ -3064,7 +3109,7 @@ async function showHighlightsHistory({
     );
   } finally {
     if (isCurrentHighlightHistoryRender(renderSequence) && preserveScroll) {
-      // Keep scrolling performed while later batches were loading.
+      highlightHistoryState.refreshAnchor = null;
       const latestScrollTop = main.scrollTop;
       container.style.minHeight = '';
       main.scrollTop = latestScrollTop;
@@ -4523,18 +4568,14 @@ function renderExtraDetailHtml(extra, cardTimestamp) {
       const noteSlug = n.slug || '';
       const noteText = n.note || '';
       const rawQuote = formatHighlightExcerpt(n.excerpt);
-      const noteBody = noteText
-        ? `<span class="detail-note-content">${escapeHtml(noteText)}</span>`
-        : '';
+      const noteBody = detailNoteContentHtml(noteText);
       html += `<div class="detail-note-entry" data-note-slug="${escapeHtml(noteSlug)}">
         <div class="detail-note-header">
           <div class="detail-note-excerpt">${escapeHtml(rawQuote)}</div>
-          <button class="detail-note-action-btn delete" title="${escapeHtml(tr('extensionDeleteHighlight', 'Delete highlight'))}">${DETAIL_ICON_DELETE}</button>
-        </div>
-        <div class="detail-note-body">
-          ${noteBody}
+          <button class="detail-note-action-btn delete" title="${escapeHtml(tr('extensionDeleteHighlight', 'Delete highlight'))}">${DETAIL_ICON_TRASH}</button>
           <button class="detail-note-action-btn edit" title="${escapeHtml(tr('extensionEditNote', 'Edit note'))}">${DETAIL_ICON_EDIT}</button>
         </div>
+        <div class="detail-note-body">${noteBody}</div>
       </div>`;
     }
     html += '</div>';
@@ -4668,7 +4709,36 @@ function reconcileDeletedHighlightHistoryEntry({
   daySection,
 }) {
   removeHighlightHistoryItem(noteSlug);
-  removeElementWithoutDescendants(pageGroup, '.highlight-history-entry');
+  const firstEntry = pageGroup?.querySelector('.highlight-history-entry');
+  if (firstEntry) {
+    const firstItem = highlightHistoryState.items.find(
+      (item) => item.note.slug === firstEntry.dataset.noteSlug,
+    );
+    if (firstItem) {
+      pageGroup.querySelector('.highlight-history-time').textContent =
+        formatTime(firstItem.createdAt);
+    }
+  } else if (pageGroup) {
+    const previousGroup = pageGroup.previousElementSibling;
+    const nextGroup = pageGroup.nextElementSibling;
+    if (
+      previousGroup &&
+      nextGroup?.dataset.highlightHistoryPageUrl ===
+        previousGroup.dataset.highlightHistoryPageUrl
+    ) {
+      const previousEntries = previousGroup.querySelector(
+        '.highlight-history-page-entries',
+      );
+      const nextEntries = nextGroup.querySelector(
+        '.highlight-history-page-entries',
+      );
+      while (nextEntries.firstElementChild) {
+        previousEntries.append(nextEntries.firstElementChild);
+      }
+      nextGroup.remove();
+    }
+    pageGroup.remove();
+  }
   removeElementWithoutDescendants(daySection, '.highlight-history-entry');
   renderNextHighlightHistoryBatch(1);
 }
@@ -4684,13 +4754,16 @@ function removeEmptyDetailNoteSection(section, { isHighlightHistoryEntry }) {
 async function deleteDetailNote(button, container) {
   const entry = button.closest('.detail-note-entry');
   const noteSlug = entry?.dataset.noteSlug;
-  if (!noteSlug) return;
+  if (!noteSlug || button.disabled) return;
 
   const section = button.closest('.detail-notes-section');
   const daySection = button.closest('.highlight-history-day-section');
   const pageGroup = button.closest('.highlight-history-page-group');
   const isHighlightHistoryEntry =
     isHighlightHistoryView() && Boolean(container.closest('#results'));
+  const confirmButton = entry.querySelector('.detail-note-action-btn.confirm');
+  button.disabled = true;
+  if (confirmButton) confirmButton.disabled = true;
   const pendingMutation = registerPendingLocalNoteMutation(noteSlug);
 
   try {
@@ -4701,6 +4774,8 @@ async function deleteDetailNote(button, container) {
     });
   } catch (error) {
     cancelPendingLocalNoteMutation(pendingMutation);
+    button.disabled = false;
+    if (confirmButton) confirmButton.disabled = false;
     logError('Delete note error:', error);
     return;
   }
@@ -4804,10 +4879,15 @@ function renderDetailNoteBody(body, noteText) {
     noteText,
     isHighlightHistoryEntry ? highlightHistoryTextHtml : escapeHtml,
   );
-  body.innerHTML = `${noteBody}
-    <button class="detail-note-action-btn edit" title="${escapeHtml(tr('extensionEditNote', 'Edit note'))}">${DETAIL_ICON_EDIT}</button>`;
-  bindDetailNoteEditButton(body.querySelector('.detail-note-action-btn.edit'));
+  body.innerHTML = noteBody;
   if (isHighlightHistoryEntry) {
+    body.insertAdjacentHTML(
+      'beforeend',
+      `<button class="detail-note-action-btn edit" title="${escapeHtml(tr('extensionEditNote', 'Edit note'))}">${DETAIL_ICON_EDIT}</button>`,
+    );
+    bindDetailNoteEditButton(
+      body.querySelector('.detail-note-action-btn.edit'),
+    );
     applyHighlightHistoryJustification(body);
   }
 }
@@ -4861,6 +4941,7 @@ function focusEditableAtEnd(editor) {
 function openDetailNoteEditor(entry, noteSlug) {
   const body = entry.querySelector('.detail-note-body');
   if (!body || body.querySelector('.detail-note-editor')) return;
+  entry.classList.add('is-editing');
   entry.querySelector('.highlight-history-content')?.classList.add('has-note');
   const contentEl = body.querySelector('.detail-note-content');
   destroyHighlightHistoryJustification(
@@ -4873,18 +4954,17 @@ function openDetailNoteEditor(entry, noteSlug) {
   desktopReviewRequests.trackBusy(editor);
   const confirmButton = body.querySelector('.detail-note-action-btn.confirm');
   const deleteButton = entry.querySelector('.detail-note-action-btn.delete');
-  let saving = false;
   let finished = false;
 
   const finishEditing = (noteText) => {
     if (finished) return;
     finished = true;
+    entry.classList.remove('is-editing');
     renderDetailNoteBody(body, noteText);
   };
 
   const saveEditor = async () => {
-    if (saving || finished) return;
-    saving = true;
+    if (confirmButton.disabled || finished) return;
     setDetailNoteEditorControlsDisabled(confirmButton, deleteButton, true);
     const nextNote = editor.innerText.replace(/\r\n/g, '\n');
     const requestedNoteSlug = noteSlug;
@@ -4910,7 +4990,6 @@ function openDetailNoteEditor(entry, noteSlug) {
     } catch (error) {
       cancelPendingLocalNoteMutation(pendingMutation);
       surfaceBackgroundError('Could not save note', error);
-      saving = false;
       setDetailNoteEditorControlsDisabled(confirmButton, deleteButton, false);
       editor.focus();
     }
@@ -4921,9 +5000,10 @@ function openDetailNoteEditor(entry, noteSlug) {
     void saveEditor();
   });
   editor.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !saving) {
+    if (event.key === 'Escape') {
       event.preventDefault();
-      finishEditing(currentText);
+      event.stopPropagation();
+      if (!confirmButton.disabled) finishEditing(currentText);
     } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void saveEditor();

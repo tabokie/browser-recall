@@ -27,7 +27,7 @@ shadow.innerHTML = `<style>
     font-size: 12px; line-height: 1.45; padding: 0 8px;
   }
   .highlight-item { --br-highlight-side-padding: 0px; border-top: 0; }
-</style><div class="overlay">${surface.highlightEntryHtml(sampleNote, { deleteTitle: 'Delete highlight', editTitle: 'Edit note' })}</div>`;
+</style><div class="overlay">${surface.highlightEntryHtml(sampleNote, { deleteWhileEditing: true, deleteTitle: 'Delete highlight', editTitle: 'Edit note' })}</div>`;
 for (const button of shadow.querySelectorAll('button')) button.disabled = true;
 document.body.appendChild(host);
 

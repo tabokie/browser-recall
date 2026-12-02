@@ -163,6 +163,8 @@ function renderPopupShell(options = {}) {
   const dashboard = document.getElementById('dashboard');
   const content = document.getElementById('dashboardContent');
   const fatal = document.getElementById('fatalError');
+  const listPickerHost = document.getElementById('listPickerHost');
+  const listPickerHadFocus = listPickerHost?.contains(document.activeElement);
   const surface = popupShellState.surface;
   const contentVisible = surface === 'dashboard' || surface === 'diagnostic';
 
@@ -171,6 +173,15 @@ function renderPopupShell(options = {}) {
     dashboard.style.display = surface === 'fatal' ? 'none' : 'flex';
   if (fatal) fatal.style.display = surface === 'fatal' ? 'flex' : 'none';
   if (content) content.style.display = contentVisible ? 'block' : 'none';
+  if (listPickerHost) listPickerHost.hidden = surface !== 'dashboard';
+  if (
+    surface === 'diagnostic' &&
+    (listPickerHadFocus || document.activeElement === document.body)
+  ) {
+    document
+      .getElementById('pageDiagnosticSection')
+      ?.focus({ preventScroll: true });
+  }
   applyRecordingBarState();
   if (reveal) revealPopup();
 }
@@ -975,6 +986,7 @@ function renderNotes(notes) {
   container.innerHTML = textNotes
     .map((note) =>
       extensionSurface.highlightEntryHtml(note, {
+        deleteWhileEditing: true,
         deleteTitle: tr(
           'extensionDeleteHighlight',
           'Delete highlight',
@@ -1359,10 +1371,7 @@ function configureListPickerInput(input) {
   input.className = 'list-picker-input';
   input.type = 'text';
   input.tabIndex = 0;
-  input.setAttribute('role', 'combobox');
-  input.setAttribute('aria-controls', 'listPickerList');
   input.setAttribute('aria-expanded', 'true');
-  input.setAttribute('aria-autocomplete', 'list');
   input.placeholder = tr(
     'extensionSearchOrCreate',
     'Search or create...',
@@ -1371,7 +1380,6 @@ function configureListPickerInput(input) {
   input.autocomplete = 'off';
   input.autocapitalize = 'off';
   input.spellcheck = false;
-  input.removeAttribute('aria-hidden');
   return input;
 }
 
@@ -1810,11 +1818,7 @@ function configureListSearchCaptureInput(input) {
   input.className = 'list-search-capture';
   input.type = 'text';
   input.tabIndex = -1;
-  input.setAttribute('aria-hidden', 'true');
-  input.removeAttribute('role');
-  input.removeAttribute('aria-controls');
-  input.removeAttribute('aria-expanded');
-  input.removeAttribute('aria-autocomplete');
+  input.setAttribute('aria-expanded', 'false');
   input.removeAttribute('aria-activedescendant');
   input.removeAttribute('placeholder');
   input.autocomplete = 'off';

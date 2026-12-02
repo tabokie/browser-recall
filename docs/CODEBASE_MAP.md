@@ -30,7 +30,7 @@ Paths below are relative to `apps/desktop/`.
 | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `ui/index.html`, `ui/index.js`                                      | Layout, navigation, data views, refreshes                             |
 | `ui/desktop-bridge.js`, `ui/desktop-platform.js`                    | Validated Tauri commands and platform APIs                            |
-| `ui/book-elements.js`, `ui/book-typesetting.js`                     | Shared Book markup and Justif layout                                  |
+| `ui/book-elements.js`, `ui/book-typesetting.js`                     | Shared Book highlight grouping, markup, and Justif layout             |
 | `ui/timeline-elements.js`                                           | Timeline rows shared with website demos                               |
 | `ui/sidebar-elements.js`                                            | List controls shared with website demos                               |
 | `ui/bookmark-parser.js`                                             | Bookmark HTML parsing                                                 |

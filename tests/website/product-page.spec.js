@@ -217,8 +217,15 @@ test('select Timeline pages, read the fixed-height Book sample, and return to Ti
     'data-justif',
     '',
   );
-  await expect(timeline.locator('.detail-note-excerpt').last()).toContainText(
+  const oldestDayExcerpts = timeline
+    .locator('.highlight-history-day-section')
+    .last()
+    .locator('.detail-note-excerpt');
+  await expect(oldestDayExcerpts.first()).toHaveText(
     'Some ideas need to be met twice.',
+  );
+  await expect(oldestDayExcerpts.last()).toContainText(
+    'I used to save only the sentences that sounded complete.',
   );
   const originalViewport = page.viewportSize();
   for (const width of [originalViewport.width, 320]) {
@@ -452,8 +459,10 @@ test('view the sample collection and saved note, then organize one page into sev
     highlight.getByRole('button', { name: 'Edit note', exact: true }),
   ).toBeDisabled();
   await expect(
-    highlight.getByRole('button', { name: 'Delete highlight', exact: true }),
-  ).toBeDisabled();
+    highlight.locator(
+      '#browser-recall-highlight-overlay .note-action-btn.delete',
+    ),
+  ).toBeHidden();
   await highlight.locator('.browser-recall-highlight').click();
   await expect(highlight.locator('[contenteditable]')).toHaveCount(0);
   await page
@@ -475,9 +484,7 @@ test('view the sample collection and saved note, then organize one page into sev
   await expect(
     popupNote.getByRole('button', { name: 'Edit note' }),
   ).toBeDisabled();
-  await expect(
-    popupNote.getByRole('button', { name: 'Delete highlight' }),
-  ).toBeDisabled();
+  await expect(popupNote.locator('.note-action-btn.delete')).toBeHidden();
   await organize.getByRole('button', { name: 'Music', exact: true }).click();
   await expect(organize.locator('#listCount')).toHaveText('03');
   await expect(highlight.locator('#browser-status')).toHaveText(

@@ -1354,6 +1354,7 @@
       .page-detail-body {
         padding: 6px 24px 24px;
         overflow-y: auto;
+        scrollbar-gutter: stable both-edges;
         font-size: 12px;
         color: var(--text-secondary);
         line-height: 1.6;
@@ -1559,6 +1560,57 @@
         font-size: 11px;
         font-style: italic;
         pointer-events: none;
+      }
+
+      .page-detail-card .detail-note-entry {
+        --detail-note-action-inset: 2px;
+      }
+
+      .page-detail-card .detail-note-header {
+        position: relative;
+        padding-right: var(--detail-note-action-inset);
+      }
+
+      .page-detail-card .detail-note-excerpt {
+        padding-right: 0;
+      }
+
+      .page-detail-card .detail-note-body {
+        position: relative;
+        min-height: 32px;
+        padding-left: 9px;
+        /* Match the quote's 22px action and 4px gap. */
+        padding-right: calc(22px + 4px + var(--detail-note-action-inset));
+      }
+
+      .page-detail-card .detail-note-body:empty {
+        display: none;
+      }
+
+      .page-detail-card .detail-note-header > .detail-note-action-btn.edit,
+      .page-detail-card .detail-note-body > .detail-note-action-btn.confirm {
+        position: absolute;
+        right: var(--detail-note-action-inset);
+      }
+
+      .page-detail-card .detail-note-header > .detail-note-action-btn.edit {
+        top: 5px;
+      }
+
+      .page-detail-card .detail-note-body > .detail-note-action-btn.confirm {
+        bottom: 5px;
+      }
+
+      .page-detail-card
+        .detail-note-entry:not(.is-editing)
+        .detail-note-action-btn.delete {
+        visibility: hidden;
+      }
+
+      .page-detail-card
+        .detail-note-entry.is-editing
+        .detail-note-action-btn.edit {
+        display: none;
       }
 
       .highlight-history-list {

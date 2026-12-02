@@ -1,0 +1,21 @@
+- Fix this for me: We arrange highlights in Book in time descending order. But that order should only apply to dates. Within a single day, the highlights should be ordered by time ascending.
+- Another issue is in extension popup UI, the empty line we reserve below each highlight to add note is not visually pleasing. But I don't have a clear idea of where to move the edit button, given the highlight could be too short to hold two buttons vertically.
+- I don't like the fact that the text width changes as it enters and exits the edit mode. I also don't like the extra space wasted to render two buttons. Let's only render the delete button inside edit mode, outside the edit mode, we render only the edit button. Do the same for Desktop app's page detail and the product website as well. Note that for desktop app, reduce the right text padding while you are at it, it seems not symmetric to the left padding.
+- Continue
+- Change the crossmark to trashcan icon. The crossmark can be mistaken as exit edit mode.
+- Take a look at the extension errors, are they expected? It's opened in my browser.
+- Investigate and find out the root causes.
+- Shall we fix them?
+- The trashcan icon is a bit crammed. Can we improve it? Maybe a more simplistic icon? Also I want you to revert the changes in Book, crossmark is good enough there.
+- Is it possible to make it bigger without changing the UI element box?
+- Is the line weight heavier because of the enlargement? Can it stay the same as the checkmark?
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Fix them all
+- Apple still hasn't replied to the thread.
+- Why don't we submit a new version right away? Every day the app is not reviewed is missed opportunity.
+- Does a version bump still guarantees 48h response?
+- Bump version to 1.0.3 if not already
+- What I mean is, does modifying the current app page (upload new package) count as a new submission?
+- Fix them all
+- Continue
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

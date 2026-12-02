@@ -386,7 +386,10 @@ try {
       bookSpec,
       ['searchDraftInput'],
     );
-    for (const text of ['Leave the unfinished bits in.', 'matters to them.']) {
+    for (const text of [
+      'Leave the unfinished bits in.',
+      'We notice care in the small decisions.',
+    ]) {
       if (native('visible-text', text) !== 'true')
         throw new Error(`${scheme} Book clips ${text}`);
     }

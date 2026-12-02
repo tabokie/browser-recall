@@ -273,11 +273,15 @@ Virtual scrolling renders nearby rows. Use consistent viewport-relative coordina
 for row positions and anchors, preserve computed padding, and avoid full `innerHTML`
 replacement during DOM-changing callbacks. Read back clamped scroll positions.
 
-Book loads successive highlight batches, groups by local date/page, and edits rows
-in place. Matching notifications confirm local changes; external changes refresh
-Book. Gentium Book Plus and Justif provide text layout while copying preserves the
-original text. Snapshot actions open HTML or reveal/select HTML and optional
-Markdown in the file manager; missing HTML is an explicit error.
+Book and the website demo share highlight ordering and grouping. They show the
+newest local date first and the oldest highlight first within each date. Only
+consecutive highlights from the same page share a page heading.
+
+Desktop Book loads successive highlight batches and edits rows in place. Matching
+notifications confirm local changes. External changes refresh Book. Gentium Book
+Plus and Justif provide text layout while copying preserves the original text.
+Snapshot actions open a snapshot's HTML or reveal the HTML and optional Markdown
+files in the file manager. Missing HTML produces an error.
 
 ## Browser connector
 

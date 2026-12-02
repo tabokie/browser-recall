@@ -3,8 +3,11 @@ import { formatHighlightExcerpt } from './highlight-format.js';
 
 export const DETAIL_ICON_EDIT =
   '<svg data-icon="edit" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 1.5l3 3L5 14H2v-3z"/></svg>';
-export const DETAIL_ICON_DELETE =
+const DETAIL_ICON_DELETE =
   '<svg data-icon="delete" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg>';
+// A 14-unit viewBox needs a 1.3125-unit stroke to match the 16-unit checkmark.
+export const DETAIL_ICON_TRASH =
+  '<svg data-icon="trash" width="12" height="12" viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1.3125" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.75h11M6 4.75V3h4v1.75M4 4.75l.75 8.5h6.5l.75-8.5"/></svg>';
 
 export function highlightHistoryTextHtml(text) {
   return escapeHtml(text).replace(/\r\n?|\n/g, '<br>\n');
@@ -44,13 +47,34 @@ export function highlightHistoryEntryHtml(
   </article>`;
 }
 
-export function formatHighlightHistoryDate(timestamp) {
+function formatHighlightHistoryDate(timestamp) {
   const date = new Date(timestamp);
   return [
     String(date.getFullYear()).slice(-2),
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0'),
   ].join('');
+}
+
+// Accept newest-first highlights. Within each date, present highlights oldest
+// first and group only consecutive highlights from the same page.
+export function groupHighlightHistory(items) {
+  const days = [];
+  for (const item of items) {
+    const dateLabel = formatHighlightHistoryDate(item.createdAt);
+    if (days.at(-1)?.dateLabel !== dateLabel) {
+      days.push({ dateLabel, pageGroups: [] });
+    }
+    const { pageGroups } = days.at(-1);
+    const pageGroup = pageGroups.at(-1);
+    if (pageGroup?.[0].page.url === item.page.url) pageGroup.push(item);
+    else pageGroups.push([item]);
+  }
+  for (const { pageGroups } of days) {
+    pageGroups.reverse();
+    for (const pageGroup of pageGroups) pageGroup.reverse();
+  }
+  return days;
 }
 
 export function highlightHistoryDayHtml(dateLabel, entriesHtml = '') {

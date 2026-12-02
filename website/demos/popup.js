@@ -8,6 +8,7 @@ const extensionSurface = globalThis.browserRecallExtensionSurface;
 extensionSurface.installHighlightEntryStyles(document);
 const highlightList = document.querySelector('#highlightList');
 highlightList.innerHTML = extensionSurface.highlightEntryHtml(sampleNote, {
+  deleteWhileEditing: true,
   deleteTitle: 'Delete highlight',
   editTitle: 'Edit note',
 });

@@ -680,6 +680,10 @@
         display: contents;
       }
 
+      #listPickerHost[hidden] {
+        display: none;
+      }
+
       .list-picker-host .list-picker-list-row {
         display: none;
       }
@@ -1035,7 +1039,14 @@
       </div>
 
       <div id="dashboardContent">
-        <div class="section" id="pageDiagnosticSection">
+        <div
+          class="section"
+          id="pageDiagnosticSection"
+          role="region"
+          aria-labelledby="pageDiagnosticTitle"
+          aria-describedby="pageDiagnosticMessage"
+          tabindex="-1"
+        >
           <div
             class="page-diagnostic-title"
             id="pageDiagnosticTitle"
@@ -1147,7 +1158,12 @@
         id="listSearchInput"
         type="text"
         tabindex="-1"
-        aria-hidden="true"
+        role="combobox"
+        aria-label="Search or create a list"
+        data-i18n-aria-label="extensionSearchOrCreate"
+        aria-controls="listPickerList"
+        aria-expanded="false"
+        aria-autocomplete="list"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { documentationSeed } from './lib/documentation-seed.mjs';
 import {
-  formatHighlightHistoryDate,
+  groupHighlightHistory,
   highlightHistoryDayHtml,
   highlightHistoryEntryHtml,
   highlightHistoryPageGroupHtml,
@@ -185,16 +185,10 @@ async function demoDocument(name, head, body) {
 }
 
 const seed = documentationSeed();
-const days = new Map();
 const highlights = seed.events
   .filter((event) => event.action === 'create_note')
-  .sort((a, b) => b.timestamp - a.timestamp);
-for (const highlight of highlights) {
-  const date = formatHighlightHistoryDate(highlight.timestamp);
-  if (!days.has(date)) days.set(date, new Map());
-  const pages = days.get(date);
-  if (!pages.has(highlight.url)) pages.set(highlight.url, []);
-  pages.get(highlight.url).push({
+  .sort((a, b) => b.timestamp - a.timestamp)
+  .map((highlight) => ({
     page: { url: highlight.url, title: highlight.title },
     note: {
       slug: path.basename(highlight.path, '.json'),
@@ -202,13 +196,12 @@ for (const highlight of highlights) {
       note: highlight.note,
     },
     createdAt: highlight.timestamp,
-  });
-}
-const bookHtml = [...days]
-  .map(([date, pages]) =>
+  }));
+const bookHtml = groupHighlightHistory(highlights)
+  .map(({ dateLabel, pageGroups }) =>
     highlightHistoryDayHtml(
-      date,
-      [...pages.values()]
+      dateLabel,
+      pageGroups
         .map((items) =>
           highlightHistoryPageGroupHtml(items[0], {
             readOnly: true,

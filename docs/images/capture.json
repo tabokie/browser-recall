@@ -2,8 +2,8 @@
   "command": "npm run docs:screenshots",
   "inputs": {
     "scripts/assets/documentation-sonoma-light.png": "79f724d2d36fe90251e32ef9cdc9b90575d419d81c240a9ecdc880780ba579d1",
-    "package.json": "de44bc8f0e0ecab35fcb754bfd849aba0ad2049c1ead507d0d06ca11104bc084",
-    "package-lock.json": "eaeb398280779c574ee3d368aa9ee4445f8620852f343492fada59f67aced438",
+    "package.json": "285dab0aec056c9058e1c23c03bd88842fafd4f24e935b1303d39e27927c4bc8",
+    "package-lock.json": "ee54878b6ee98aa7388c690ac6c9d8ad60b9cdfab7439ba9b18e0aa3ed439c2b",
     "packages/core/attention-utils.js": "4f38498b8ae86274db4a9df56a90136c149357a0ed94d1933b95ffd8d25fa1be",
     "packages/core/bounded-response.js": "4ddb18491943ee4b29073767480858af99cf93a2b647e69f51fcec0dfe79732f",
     "packages/core/color-scheme-map.js": "6b75dd973825177aca6f88d24e8d254dd4edfa9dc8a1866033c038507f508311",
@@ -62,7 +62,7 @@
     "scripts/lib/replay-store.mjs": "4d6cb0c15dc4d9cb45b59de44a115acb222b5e09bfc2a4e04b7d91d05f96d82b",
     "tests/integration/daemon-test-harness.js": "f2352beb37f585b384ba65b9af75d224a61f73655c30648cdcd47c7c3d53113a",
     "apps/desktop/ui/attention-utils.js": "c913974a4940df7d9ab83871ae240821d846ae7d2f597f1e989bc58229d9ce41",
-    "apps/desktop/ui/book-elements.js": "f17749836d339b5240423546d69c1acd6a0819290e909b519a74d6985d4b8bd8",
+    "apps/desktop/ui/book-elements.js": "aa6245879961e1737e4d973f9d4bb6db58e004877a2171ec0b70f9fbd045a4dd",
     "apps/desktop/ui/book-typesetting.js": "789dca305afa140e75b01da7d1a2821f24747865fc0c0728c09d32266f8d0a14",
     "apps/desktop/ui/bookmark-parser.js": "0cecc7e3d228ad48595d09f43555afe34d6304abff361091dc9caeeaf8d99208",
     "apps/desktop/ui/color-schemes.css": "23bc18429474f074f71222b9719046a95f6c088725610e4e5b8fc8ac6f343f64",
@@ -85,8 +85,8 @@
     "apps/desktop/ui/fonts/fraunces-regular.woff2": "533efccd81345ccb4da3e483661855964c575fda7e21205e494075e88fe052d6",
     "apps/desktop/ui/fonts/nunito.woff2": "f85212b2392aff6c178df5c0c6176fe341785ba641e6ec4ab0c80fb10dc38e0c",
     "apps/desktop/ui/highlight-format.js": "9e5be7cc41e99dbfa9f5262aebacfe77da0cbca58416e6e53536cb01abd6f00d",
-    "apps/desktop/ui/index.html": "2b58c0065c40f9484976432734c0bb4a1dee4e01aaa2357642b386e310805857",
-    "apps/desktop/ui/index.js": "60036a6f806907e6344747d042a5869d3216698471c654f55af8abe29bc72445",
+    "apps/desktop/ui/index.html": "0d8e291c51c2d528d096c4c46246c9add97dee5f44e32dec331c3c2188801886",
+    "apps/desktop/ui/index.js": "2621173b72cd3ea6880248f845c92adae07d5b8aa1494a9df577c86a63f52c53",
     "apps/desktop/ui/logger.js": "73939f96285999acfd96bf693d081955a6be4cb6929f17b2aeea59774b632f8c",
     "apps/desktop/ui/search-runtime.d.ts": "4c41e73480a780bc85d7e8f8279c87ba00e8b0753a52ca82375aca32baa1d797",
     "apps/desktop/ui/search-runtime.js": "68b8a6cd99b5b64628df2c8f86224a80a5eca025dd3c77cdab1e315f409dadf7",
@@ -98,7 +98,7 @@
     "apps/desktop/ui/timeline-elements.js": "ea599132727dd5dc30f355ff3f4932f54920b52859558f6351004c061453d11a",
     "apps/desktop/ui/utils.js": "849e90e145e6bfad9af7d3751b34b966b39603bea57863dfce4e055ccca47100",
     "apps/desktop/ui/virtual-scroller.js": "dd6dc0601e86bec3e503451dd0cf37330dafb73d6994aafcc76f9acd85292407",
-    "apps/desktop/package.json": "dd0e6a800bf1eaa6f38a39599b1cc9833ba70726c757aa15f22b846513624078",
+    "apps/desktop/package.json": "717637711ea7e2398917699a18f5b507899c100975bac717af4ede11f516a202",
     "apps/desktop/src-tauri/src/config.rs": "2a57c98a3fc24a6c1755fa0899c2859961575757f9c20b7db7e5fd0548343e93",
     "apps/desktop/src-tauri/src/distribution.rs": "951576fc707fc6dca5fd7e0a625ce994f9498eecb40756d5fe76aa6294d98995",
     "apps/desktop/src-tauri/src/library_access.rs": "d0322376b16f50effd2e655712fe1862551bb81385507a1012fc48bef6f5f23d",
@@ -117,17 +117,17 @@
     "apps/desktop/src-tauri/src/windows_startup.rs": "eb3141b01e1232f6a023275839bdc5a24cf0ce95cdca6c472d90fafd3a175155",
     "apps/desktop/src-tauri/build.rs": "c0bb41c27cb2a981590f4567d02e493cf1d1d8b36b667eef112acd488cf3483c",
     "apps/desktop/src-tauri/build_support.rs": "a3428b913d4e5557d61030c005533b75c78daef397e73cb7d0764d4321a47717",
-    "apps/desktop/src-tauri/Cargo.toml": "5a1ee55c8bf5cc816bebcb62834b8bddb8b879f5a0ec904cd359bcb867892697",
+    "apps/desktop/src-tauri/Cargo.toml": "3725abdf114f3d2b9c58a8ec4d09c1e8538a9b4e101b26e6c8f3bece27cba7e3",
     "apps/desktop/src-tauri/capabilities/main.json": "ad00db1db6a74b09e75e37fbeb63b4f2052b80b4f60fe8a0ec826a951c3338dc",
-    "Cargo.lock": "6eaac176b6082ed0cdf0531d356856d983888c07f8e2e5f8dd8db3c9bad123b5",
+    "Cargo.lock": "56b2b0d5d1c382d861c160d5b2a4c97cb8d16cce1bf0e889dc09f6b98f254842",
     "Cargo.toml": "575afa94419349bbda4e73e4287f56fb55453c17fa7052fe8ec6b775a03cf48c",
     "rust-toolchain.toml": "f7cbfca0c3a394984b9eadf81df706d3a7c671ba479aecc12c154bf7c36d77db",
     "apps/desktop/src-tauri/icons/icon.icns": "27af23b25f93f42712fb5aaad2bd7edb437a0c5a056c4164b9d30ef524c493d6",
     "apps/desktop/src-tauri/icons/icon.ico": "a6544e3bee5cfd371bf321ae3df7f335859544c4cf1540950b8748095f84b9e0",
     "apps/desktop/src-tauri/icons/icon.png": "3a146dacc860f8de268cf6bb8615a0dca0232485a396d2c5ccba815522db10be",
     "apps/desktop/src-tauri/icons/tray-icon.png": "047da4fdb0b2cfdbf0511decfdea7cfe316f4ea2d2badc0149879ed0ba10c732",
-    "apps/desktop/src-tauri/tauri.conf.json": "d1b5a9a6a96330e9e3af4ac4a50c3233ee8bdfd8a1baeefec4f621af0377fe2c",
-    "scripts/capture-documentation.mjs": "9a6d8bb516bac0febce291c7fa1e96ec5fa954eaf7855c3524deca86ab4f7ab7",
+    "apps/desktop/src-tauri/tauri.conf.json": "3b0fd0aa7217a5999655ed8ec98c1938a10809ed5402d7d2c89a918d02a2ef3b",
+    "scripts/capture-documentation.mjs": "ff1d3de5b47196cc3d05febaf4c2e7a73960cb7fd41c4cfdfd2790f238c1638f",
     "scripts/lib/documentation-details.mjs": "d565f747443e1ecc94f783dbbd36a86aaa0b6d13080a80f5c6afd05d9f53f58b",
     "tests/smoke/desktop-test-cleanup.mjs": "b88d400652bb1b483e319857a85350a65ada559b6e9d888d29df25c6b49839c1",
     "tests/fixtures/documentation-bookmarks.html": "412219c7c237bafd74494de26ef768f2296924b9c90751c387ff55424d10c338",
@@ -157,29 +157,29 @@
   },
   "screenshots": {
     "timeline.png": {
-      "sha256": "7041c8bc048b218433ae899c40bef170272cfc00964511516d4b85c22d376421",
+      "sha256": "19e8b6df1ddc3e970b12fad27c43507f8be06e1b6581425b8188d7115228e143",
       "width": 2080,
       "height": 1400
     },
     "book.png": {
-      "sha256": "4d1fcff90a70a45cd31c688a9f63d8a03415f7ea91992603000618170572e3cc",
+      "sha256": "f5bc9b21dba62daefd3ca2b74816669390d5aa8be4256ef394db5a66f0d2a06e",
       "width": 2080,
       "height": 1400
     },
     "timeline-mono.png": {
-      "sha256": "d3362e2a675508ae0175e004485bff2b766aa97bb673433a3f424ae4202388ba",
+      "sha256": "a7f6878aa683d6391e572b4f6b22b01cd4d5baf68d7279a447f6ec5e8fd5fc31",
       "width": 2080,
       "height": 1400
     },
     "timeline-styles.png": {
-      "sha256": "dc2496652aac9c571de2ca90af9e7060c24ccaccdbb90214bc4efdd106e8592f",
+      "sha256": "6f8600e4de796bdd7b2d9cc34e2f51d27883f51533a4485977299a0d55e8dba7",
       "width": 2080,
       "height": 1400,
       "composition": {
         "sources": ["timeline.png", "timeline-mono.png"],
         "sourceSha256": [
-          "7041c8bc048b218433ae899c40bef170272cfc00964511516d4b85c22d376421",
-          "d3362e2a675508ae0175e004485bff2b766aa97bb673433a3f424ae4202388ba"
+          "19e8b6df1ddc3e970b12fad27c43507f8be06e1b6581425b8188d7115228e143",
+          "a7f6878aa683d6391e572b4f6b22b01cd4d5baf68d7279a447f6ec5e8fd5fc31"
         ],
         "split": { "top": 0.62, "bottom": 0.38 }
       }

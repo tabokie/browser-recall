@@ -2901,7 +2901,11 @@ test.describe('desktop visual regression', () => {
   test('loading the next async highlight-history page preserves existing Justif DOM', async ({
     page,
   }) => {
-    const fixtures = denseHighlightHistoryFixtures(Date.now(), 101);
+    const fixtures = denseHighlightHistoryFixtures(
+      Date.UTC(2026, 6, 30, 12),
+      101,
+    );
+    const firstLoadedSlug = fixtures.noteSlugs[99];
     for (const [index, noteSlug] of fixtures.noteSlugs.entries()) {
       const excerpt = [
         `Stable quote ${index} keeps enough words in this paragraph to exercise the managed line-breaking layout across multiple compact lines of the paper.`,
@@ -2920,29 +2924,23 @@ test.describe('desktop visual regression', () => {
 
       const entries = page.locator('#results .highlight-history-entry');
       await expect(entries).toHaveCount(100);
-      await expect(
-        entries.first().locator('.detail-note-excerpt .justif-seg').first(),
-      ).toBeVisible();
-      await page.evaluate(() => {
+      const segmentSelector = `.highlight-history-entry[data-note-slug="${firstLoadedSlug}"] .detail-note-excerpt .justif-seg`;
+      await expect(page.locator(segmentSelector).first()).toBeVisible();
+      await page.evaluate((selector) => {
         globalThis.__firstHighlightHistoryJustifSegment =
-          document.querySelector(
-            '.highlight-history-entry .detail-note-excerpt .justif-seg',
-          );
-      });
+          document.querySelector(selector);
+      }, segmentSelector);
 
       await releaseContinuation();
       await expect(entries).toHaveCount(101);
       expect(
-        await page.evaluate(() => {
+        await page.evaluate((selector) => {
           const previous = globalThis.__firstHighlightHistoryJustifSegment;
           return (
             previous?.isConnected === true &&
-            previous ===
-              document.querySelector(
-                '.highlight-history-entry .detail-note-excerpt .justif-seg',
-              )
+            previous === document.querySelector(selector)
           );
-        }),
+        }, segmentSelector),
       ).toBe(true);
     });
   });
@@ -3364,7 +3362,7 @@ test.describe('desktop visual regression', () => {
           },
           {
             action: 'create_note',
-            timestamp: newerDay + 60_000,
+            timestamp: newerDay + 120_000,
             url: 'https://example.com/product-research',
             path: 'objects/notes/highlight-product-research-array.json',
             title: 'Product research notes',
@@ -3384,7 +3382,7 @@ test.describe('desktop visual regression', () => {
           },
           {
             action: 'create_note',
-            timestamp: newerDay + 120_000,
+            timestamp: newerDay + 40_000,
             url: secondUrl,
             path: 'objects/notes/highlight-second-page.json',
             title: 'Second highlight page',
@@ -4345,7 +4343,7 @@ test.describe('desktop visual regression', () => {
   test('deleting a scrolled highlight keeps the neighboring content anchored', async ({
     page,
   }) => {
-    const fixtures = denseHighlightHistoryFixtures(Date.now());
+    const fixtures = denseHighlightHistoryFixtures(Date.UTC(2026, 6, 30, 12));
     const deletedSlug = fixtures.noteSlugs[10];
     const anchorSlug = fixtures.noteSlugs[11];
     await serveDesktopUi(async (desktopUrl) => {
@@ -4361,17 +4359,17 @@ test.describe('desktop visual regression', () => {
       const deletedEntry = page.locator(
         `.highlight-history-entry[data-note-slug="${deletedSlug}"]`,
       );
-      await deletedEntry.scrollIntoViewIfNeeded();
-      await page.locator('.main').evaluate((main) => (main.scrollTop += 80));
+      await deletedEntry.evaluate((entry) =>
+        entry.scrollIntoView({ block: 'center' }),
+      );
       const anchorEntry = page.locator(
         `.highlight-history-entry[data-note-slug="${anchorSlug}"]`,
       );
       await anchorEntry.evaluate(
         (entry) => (entry.dataset.stabilityProbe = 'retained'),
       );
-      const before = await highlightHistoryViewportState(page, anchorSlug);
-
       await deletedEntry.locator('.highlight-history-content').hover();
+      const before = await highlightHistoryViewportState(page, anchorSlug);
       await deletedEntry.locator('.detail-note-action-btn.delete').click();
       await expect(deletedEntry).toHaveCount(0);
       await expect(anchorEntry).toHaveAttribute(
@@ -4383,16 +4381,22 @@ test.describe('desktop visual regression', () => {
       expect(Math.abs(after.scrollTop - before.scrollTop)).toBeLessThanOrEqual(
         1,
       );
+      expect(Math.abs(after.anchorTop - before.anchorTop)).toBeLessThanOrEqual(
+        1,
+      );
       expect(after.entries).toEqual(
         before.entries.filter((entry) => entry.slug !== deletedSlug),
       );
     });
   });
 
-  test('an external highlight mutation keeps the Book reading position', async ({
+  test('an external highlight mutation keeps the Book reading position across batches @webkit', async ({
     page,
   }) => {
-    const fixtures = denseHighlightHistoryFixtures(Date.now());
+    const fixtures = denseHighlightHistoryFixtures(
+      Date.UTC(2026, 6, 30, 12),
+      205,
+    );
     await serveDesktopUi(async (desktopUrl) => {
       await openDesktopUi(page, desktopUrl, {
         setupComplete: true,
@@ -4402,17 +4406,23 @@ test.describe('desktop visual regression', () => {
       });
       await page.setViewportSize({ width: 1280, height: 500 });
       await page.locator('#highlightsHistoryBtn').click();
-      const anchor = page.locator(
-        `.highlight-history-entry[data-note-slug="${fixtures.noteSlugs[10]}"]`,
-      );
-      await anchor.scrollIntoViewIfNeeded();
-      // The browser clamps scrolling at the document end; read back actual scrollTop.
-      const before = await page.locator('.main').evaluate((main) => {
-        main.scrollTop += main.scrollHeight;
-        return main.scrollTop;
+      const entries = page.locator('.highlight-history-entry');
+      await expect(entries).toHaveCount(205);
+      const main = page.locator('.main');
+      const before = await main.evaluate((element) => {
+        element.scrollTop = 600;
+        const viewportTop = element.getBoundingClientRect().top;
+        const anchor = [
+          ...element.querySelectorAll('.highlight-history-entry'),
+        ].find((entry) => entry.getBoundingClientRect().bottom > viewportTop);
+        anchor.dataset.refreshProbe = 'before';
+        return {
+          slug: anchor.dataset.noteSlug,
+          offset: anchor.getBoundingClientRect().top - viewportTop,
+          scrollTop: element.scrollTop,
+        };
       });
-      expect(before).toBeGreaterThan(0);
-      await anchor.evaluate((entry) => (entry.dataset.refreshProbe = 'before'));
+      expect(before.scrollTop).toBe(600);
 
       await page.evaluate(() =>
         window.__desktopVisualHarness.emitRuntimeMessage({
@@ -4424,68 +4434,88 @@ test.describe('desktop visual regression', () => {
       await expect(page.locator('[data-refresh-probe="before"]')).toHaveCount(
         0,
       );
-      const after = await page
-        .locator('.main')
-        .evaluate((main) => main.scrollTop);
-      expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+      await expect(entries).toHaveCount(205);
+      await expect
+        .poll(() =>
+          page
+            .locator('#results')
+            .evaluate((element) => element.style.minHeight),
+        )
+        .toBe('');
+      const after = await entries
+        .and(page.locator(`[data-note-slug="${before.slug}"]`))
+        .evaluate((entry) => {
+          const main = entry.closest('.main');
+          return {
+            offset:
+              entry.getBoundingClientRect().top -
+              main.getBoundingClientRect().top,
+            scrollTop: main.scrollTop,
+          };
+        });
+      expect(after).toEqual({
+        offset: before.offset,
+        scrollTop: before.scrollTop,
+      });
     });
   });
 
   // Scroll regression tests must cover daemon notifications and user scrolling
   // between delayed refresh batches.
-  test('scrolling while Book refreshes keeps the latest reading position @webkit', async ({
+  test('scrolling slightly while Book refreshes keeps the visible highlight in place @webkit', async ({
     page,
   }) => {
-    const fixtures = denseHighlightHistoryFixtures(Date.now(), 205);
+    const fixtures = denseHighlightHistoryFixtures(
+      Date.UTC(2026, 6, 30, 12),
+      205,
+    );
     await serveDesktopUi(async (desktopUrl) => {
       await openDesktopUi(page, desktopUrl, {
         setupComplete: true,
         ...fixtures,
       });
+      await page.setViewportSize({ width: 1280, height: 500 });
       await page.locator('#highlightsHistoryBtn').click();
       await expect(page.locator('.highlight-history-entry')).toHaveCount(205);
-      await page.locator('.main').evaluate((main) => (main.scrollTop = 0));
-      await page.evaluate(() => {
-        const invoke = window.__TAURI__.core.invoke;
-        let paused = false;
-        window.__TAURI__.core.invoke = async (command, payload) => {
-          if (
-            !paused &&
-            command === 'bridge_action' &&
-            payload?.request?.action === 'getHighlightHistoryPage' &&
-            payload.request.cursor
-          ) {
-            paused = true;
-            await new Promise((resolve) => {
-              window.__releaseBookRefresh = resolve;
-            });
-          }
-          return invoke(command, payload);
-        };
+      await page.locator('.main').evaluate((main) => (main.scrollTop = 600));
+      const releaseContinuation = await holdHighlightHistoryContinuation(page);
+      await page.evaluate(() =>
         window.__desktopVisualHarness.emitRuntimeMessage({
           action: 'mutation',
           type: 'note',
           noteSlug: 'external-highlight',
-        });
-      });
-      await page.waitForFunction(
-        () => typeof window.__releaseBookRefresh === 'function',
+        }),
       );
       await expect(page.locator('.highlight-history-entry')).toHaveCount(100);
-      const before = await page
-        .locator('.main')
-        .evaluate((main) => (main.scrollTop = 600));
-      expect(before).toBeGreaterThan(0);
-      await page.evaluate(() => window.__releaseBookRefresh());
+      const anchor = page.locator(
+        `.highlight-history-entry[data-note-slug="${fixtures.noteSlugs[99]}"]`,
+      );
+      const before = await anchor.evaluate((entry) => {
+        const main = entry.closest('.main');
+        main.scrollTop = 35;
+        const viewport = main.getBoundingClientRect();
+        return {
+          offset: entry.getBoundingClientRect().top - viewport.top,
+          height: viewport.height,
+          scrollTop: main.scrollTop,
+        };
+      });
+      expect(before.scrollTop).toBe(35);
+      expect(before.offset).toBeGreaterThan(0);
+      expect(before.offset).toBeLessThan(before.height);
+      await releaseContinuation();
       await expect(page.locator('.highlight-history-entry')).toHaveCount(205);
       await expect
         .poll(() =>
           page.locator('#results').evaluate((el) => el.style.minHeight),
         )
         .toBe('');
-      expect(
-        await page.locator('.main').evaluate((main) => main.scrollTop),
-      ).toBe(before);
+      const after = await anchor.evaluate(
+        (entry) =>
+          entry.getBoundingClientRect().top -
+          entry.closest('.main').getBoundingClientRect().top,
+      );
+      expect(Math.abs(after - before.offset)).toBeLessThanOrEqual(1);
     });
   });
 
@@ -4637,10 +4667,29 @@ test.describe('desktop visual regression', () => {
     });
   });
 
-  test('highlight history renders large collections in bounded async pages', async ({
+  test('Book orders highlights within each day across paginated responses @webkit', async ({
     page,
   }) => {
-    const fixtures = denseHighlightHistoryFixtures(Date.now(), 240);
+    const now = Date.UTC(2026, 6, 30, 1, 45);
+    const fixtures = denseHighlightHistoryFixtures(now, 240);
+    const interleavedIndex = 101;
+    const interleavedSlug = fixtures.noteSlugs[interleavedIndex];
+    const firstPage =
+      fixtures.extraSession[
+        `page:${generateSlugFromUrl(fixtures.historyEntries[0].url)}`
+      ];
+    const secondUrl = 'https://example.com/interleaved-highlight';
+    const secondSlug = generateSlugFromUrl(secondUrl);
+    firstPage.childIds.splice(interleavedIndex, 1);
+    fixtures.extraSession[`page:${secondSlug}`] = {
+      ...firstPage,
+      slug: secondSlug,
+      url: secondUrl,
+      title: 'Interleaved highlight',
+      childIds: [`note:${interleavedSlug}`],
+    };
+    fixtures.extraSession[`note:${interleavedSlug}`].url = secondUrl;
+    fixtures.historyEntries[interleavedIndex].url = secondUrl;
     await serveDesktopUi(async (desktopUrl) => {
       await openDesktopUi(page, desktopUrl, {
         setupComplete: true,
@@ -4656,6 +4705,48 @@ test.describe('desktop visual regression', () => {
       await expect(entries).toHaveCount(100);
       await releaseContinuation();
       await expect(entries).toHaveCount(240);
+      await expect(page.locator('.highlight-history-date-label')).toHaveText([
+        '260730',
+        '260729',
+      ]);
+      const expectedOrder = [
+        ...fixtures.noteSlugs.slice(0, 106).reverse(),
+        ...fixtures.noteSlugs.slice(106).reverse(),
+      ];
+      expect(
+        await entries.evaluateAll((nodes) =>
+          nodes.map((node) => node.dataset.noteSlug),
+        ),
+      ).toEqual(expectedOrder);
+
+      const groups = page.locator(
+        '[data-highlight-history-date="260730"] .highlight-history-page-group',
+      );
+      await expect(groups).toHaveCount(3);
+      const separator = groups.nth(1).locator('.highlight-history-entry');
+      await expect(separator).toHaveAttribute(
+        'data-note-slug',
+        interleavedSlug,
+      );
+      const survivor = groups
+        .last()
+        .locator('.highlight-history-entry')
+        .first();
+      await survivor.evaluate(
+        (entry) => (entry.dataset.mergeProbe = 'retained'),
+      );
+      await separator.locator('.highlight-history-content').hover();
+      await separator.locator('.detail-note-action-btn.delete').click();
+      await expect(entries).toHaveCount(239);
+      await expect(groups).toHaveCount(1);
+      await expect(
+        groups.first().locator('[data-merge-probe="retained"]'),
+      ).toHaveAttribute('data-note-slug', fixtures.noteSlugs[100]);
+      expect(
+        await entries.evaluateAll((nodes) =>
+          nodes.map((node) => node.dataset.noteSlug),
+        ),
+      ).toEqual(expectedOrder.filter((slug) => slug !== interleavedSlug));
     });
   });
 
@@ -4845,9 +4936,78 @@ test.describe('desktop visual regression', () => {
     });
   });
 
+  test('page detail keeps the highlight width when editing adds a classic scrollbar', async ({
+    playwright,
+    browserName,
+  }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'Uses Chromium classic scrollbars');
+    const browser = await playwright.chromium.launch({
+      channel: testInfo.project.use.channel,
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    try {
+      const page = await browser.newPage({
+        timezoneId: 'UTC',
+        viewport: { width: 1280, height: 900 },
+      });
+      await serveDesktopUi(async (desktopUrl) => {
+        await openDesktopUi(page, desktopUrl, {
+          setupComplete: true,
+          includeDetailListMembership: true,
+        });
+        await page
+          .locator(
+            '.result-row[data-url="https://example.com/product-research"] .att-ctrl-btn',
+          )
+          .click({ force: true });
+        const card = page.locator('.page-detail-card');
+        const entry = card.locator('.detail-note-entry').nth(1);
+        await expect(entry).toBeVisible();
+        await page.addStyleTag({
+          content: `
+            .page-detail-body { scrollbar-width: auto; scrollbar-color: auto; }
+            .page-detail-body::-webkit-scrollbar { width: 11px; }
+          `,
+        });
+        const { height } = await card.boundingBox();
+        await page.setViewportSize({
+          width: 1280,
+          height: Math.ceil((height + 5) / 0.7),
+        });
+        const measure = () =>
+          entry.evaluate((row) => {
+            const body = row.closest('.page-detail-body');
+            return {
+              overflows: body.scrollHeight > body.clientHeight,
+              gutter: body.offsetWidth - body.clientWidth,
+              quoteWidth: row
+                .querySelector('.detail-note-excerpt')
+                .getBoundingClientRect().width,
+            };
+          });
+        const before = await measure();
+        await card.screenshot({
+          path: testInfo.outputPath('page-detail-before-edit.png'),
+        });
+        await entry.locator('.detail-note-action-btn.edit').click();
+        await expect(entry.locator('.detail-note-editor')).toBeFocused();
+        const after = await measure();
+        await card.screenshot({
+          path: testInfo.outputPath('page-detail-during-edit.png'),
+        });
+        expect(before.overflows).toBe(false);
+        expect(after.overflows).toBe(true);
+        expect(after.gutter).toBeGreaterThanOrEqual(11);
+        expect(after.quoteWidth).toBe(before.quoteWidth);
+      });
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('recycle bin updates immediately after deleting a note', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await serveDesktopUi(async (desktopUrl) => {
       await openDesktopUi(page, desktopUrl, {
         setupComplete: true,
@@ -4872,7 +5032,28 @@ test.describe('desktop visual regression', () => {
         (el) => `note:${el.dataset.noteSlug}`,
       );
 
-      await noteEntry.locator('.detail-note-action-btn.delete').click();
+      await noteEntry.screenshot({
+        path: testInfo.outputPath('page-detail-highlight.png'),
+      });
+      const edit = noteEntry.locator('.detail-note-action-btn.edit');
+      const remove = noteEntry.locator('.detail-note-action-btn.delete');
+      const quote = noteEntry.locator('.detail-note-excerpt');
+      const annotation = noteEntry.locator('.detail-note-content');
+      const quoteWidth = (await quote.boundingBox()).width;
+      const noteWidth = (await annotation.boundingBox()).width;
+      await expect(remove).toBeHidden();
+      await edit.click();
+      await expect(remove).toBeVisible();
+      await expect(edit).toBeHidden();
+      const editor = noteEntry.locator('.detail-note-editor');
+      expect((await quote.boundingBox()).width).toBe(quoteWidth);
+      expect((await editor.boundingBox()).width).toBe(noteWidth);
+      await editor.press('Escape');
+      await expect(remove).toBeHidden();
+      expect((await quote.boundingBox()).width).toBe(quoteWidth);
+      expect((await annotation.boundingBox()).width).toBe(noteWidth);
+      await edit.click();
+      await remove.click();
 
       await expect(row).not.toHaveAttribute(
         'data-note-mutation-refresh-probe',

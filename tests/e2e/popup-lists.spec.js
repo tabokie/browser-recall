@@ -1749,9 +1749,9 @@ test.describe('Popup list chip behavior', () => {
     extensionId,
     setupDir,
     localServer,
-  }) => {
+  }, testInfo) => {
     void setupDir;
-    const highlightText = 'Hide this highlighted markup.';
+    const highlightText = 'One-line highlight.';
     localServer.addPage('/hide-highlight-markup', {
       title: 'Hide Highlight Markup',
       body: `<main><p>${highlightText}</p></main>`,
@@ -1815,19 +1815,35 @@ test.describe('Popup list chip behavior', () => {
       await popup.locator('#notesSection').evaluate(measurePopupNoteSpacing),
     ).toEqual(popupNoteSpacing);
     const emptyHighlight = popup.locator('.highlight-item').first();
+    const noteRow = emptyHighlight.locator('.highlight-note-row');
+    const editButton = emptyHighlight.locator('.note-action-btn.edit');
+    const deleteButton = emptyHighlight.locator('.note-action-btn.delete');
+    const quote = emptyHighlight.locator('.highlight-quote');
+    await emptyHighlight.screenshot({
+      path: testInfo.outputPath('short-highlight.png'),
+    });
+    await expect(noteRow).toBeHidden();
+    await expect(deleteButton).toBeHidden();
+    const quoteWidth = (await quote.boundingBox()).width;
     const viewHeight = await emptyHighlight.evaluate(
       (item) => item.getBoundingClientRect().height,
     );
-    await emptyHighlight.locator('.note-action-btn.edit').click();
+    await editButton.click();
     const emptyEditor = emptyHighlight.locator(
       '.highlight-note-editor[contenteditable="plaintext-only"]',
     );
     await expect(emptyEditor).toBeFocused();
+    await expect(noteRow).toBeVisible();
+    await expect(deleteButton).toBeVisible();
+    expect((await quote.boundingBox()).width).toBe(quoteWidth);
     const editHeight = await emptyHighlight.evaluate(
       (item) => item.getBoundingClientRect().height,
     );
-    expect(Math.abs(editHeight - viewHeight)).toBeLessThan(0.1);
+    expect(editHeight).toBeGreaterThan(viewHeight);
     await emptyEditor.press('Escape');
+    await expect(noteRow).toBeHidden();
+    await expect(deleteButton).toBeHidden();
+    expect((await quote.boundingBox()).width).toBe(quoteWidth);
     const visibleButtonColors = await markupButton.evaluate((button) => {
       const style = getComputedStyle(button);
       return {
@@ -2378,11 +2394,19 @@ test.describe('Popup list chip behavior', () => {
       );
       await popup.evaluate(() => globalThis.finishInitialSizing());
       await expectPopupRevealed(popup);
-      await expect(popup.locator('#pageDiagnosticSection')).toBeVisible();
+      const diagnostic = popup.locator('#pageDiagnosticSection');
+      const listSearch = popup.locator('#listSearchInput');
+      await expect(diagnostic).toBeVisible();
       await expect(popup.locator('#pageHeader')).toBeHidden();
+      await expect(diagnostic).toBeFocused();
+      await popup.keyboard.type('abc');
+      await expect(listSearch).toHaveValue('');
+      await expect(popup.getByRole('combobox')).toHaveCount(0);
+
       await popup.evaluate(() => globalThis.releaseRecoveredSummary());
       await expect(popup.locator('#pageTitle')).toHaveText(title);
-      await expect(popup.locator('#pageDiagnosticSection')).toBeHidden();
+      await expect(diagnostic).toBeHidden();
+      await expect(popup.getByRole('combobox')).toBeFocused();
     }, [() => popup?.close(), () => helper?.close(), () => target.close()]);
   });
 
@@ -5354,17 +5378,13 @@ test.describe('Popup list chip behavior', () => {
           selectedText,
           itemLeft: itemRect.left,
           itemRight: itemRect.right,
-          itemTop: itemRect.top,
-          itemBottom: itemRect.bottom,
+          quoteTop: quoteRect.top,
           excerptLeft: quoteLines[0]
             .querySelector('.highlight-excerpt')
             .getBoundingClientRect().left,
           annotationLeft: item
             .querySelector('.highlight-note-row')
             .getBoundingClientRect().left,
-          deleteAction: actionGeometry(
-            item.querySelector('.note-action-btn.delete'),
-          ),
           editAction: actionGeometry(
             item.querySelector('.note-action-btn.edit'),
           ),
@@ -5392,20 +5412,15 @@ test.describe('Popup list chip behavior', () => {
     expect(highlightVisual.excerptLeft).toBeGreaterThan(
       highlightVisual.annotationLeft,
     );
-    expect(highlightVisual.deleteAction.right).toBeCloseTo(
-      highlightVisual.itemRight,
-      1,
-    );
     expect(highlightVisual.editAction.right).toBeCloseTo(
       highlightVisual.itemRight,
       1,
     );
-    expect(highlightVisual.deleteAction.top).toBeLessThan(
-      highlightVisual.editAction.top,
-    );
-    expect(highlightVisual.itemBottom - highlightVisual.editAction.bottom).toBe(
-      9,
-    );
+    expect(highlightVisual.editAction.top).toBe(highlightVisual.quoteTop);
+    await expect(popup.locator('.note-action-btn.delete')).toBeHidden();
+    const noteWidth = (
+      await popup.locator('.highlight-note-text').boundingBox()
+    ).width;
     await popup.evaluate(() => {
       const sendMessage = chrome.runtime.sendMessage.bind(chrome.runtime);
       let rejectNextUpdate = true;
@@ -5424,6 +5439,8 @@ test.describe('Popup list chip behavior', () => {
     const editor = popup.locator(
       '.highlight-note-editor[contenteditable="plaintext-only"]',
     );
+    await expect(popup.locator('.note-action-btn.delete')).toBeVisible();
+    expect((await editor.boundingBox()).width).toBe(noteWidth);
     await expect(editor).toBeVisible();
     await expect(editor).toBeFocused();
     await expect(popup.locator('.highlight-note-edit-textarea')).toHaveCount(0);
@@ -5440,9 +5457,10 @@ test.describe('Popup list chip behavior', () => {
     await expect(editor).toBeVisible();
     await expect(confirmButton).toBeVisible();
     await confirmButton.click();
-    await expect(popup.locator('.highlight-note-text')).toHaveText(
-      'Updated string note',
-    );
+    const savedNote = popup.locator('.highlight-note-text');
+    await expect(savedNote).toHaveText('Updated string note');
+    await expect(popup.locator('.note-action-btn.delete')).toBeHidden();
+    expect((await savedNote.boundingBox()).width).toBe(noteWidth);
     await expect
       .poll(async () => {
         const response = await helper.evaluate(
@@ -5531,6 +5549,9 @@ test.describe('Popup list chip behavior', () => {
 
     const capture = popup.locator('#listSearchInput');
     await expect(capture).toBeFocused();
+    await expect(popup.getByRole('combobox')).toBeFocused();
+    await expect(capture).toHaveAccessibleName(/\S/);
+    await expect(capture).toHaveAttribute('aria-expanded', 'false');
     await capture.evaluate((el) => {
       el.dataset.compositionTarget = 'list-search';
     });
@@ -5557,6 +5578,7 @@ test.describe('Popup list chip behavior', () => {
         className: 'list-picker',
       });
     await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
     await expect(input).toHaveValue('');
 
     await input.evaluate((el) => {
@@ -5655,8 +5677,15 @@ test.describe('Popup list chip behavior', () => {
     await page.goto(url);
     await page.waitForLoadState('domcontentloaded');
     const popup = await extContext.newPage();
+    const helper = await openHelperPage(extContext, extensionId);
+    let tab;
+    await withCleanup(async () => {
+      await waitForContentScript(helper, page, url);
+      [tab] = await helper.evaluate((url) => chrome.tabs.query({ url }), url);
+    }, [() => helper.close()]);
+    expect(tab?.id).toBeTruthy();
     await popup.addInitScript(
-      ({ url, title }) => {
+      (tab) => {
         let releaseActiveTabQuery;
         const activeTabQueryGate = new Promise((resolve) => {
           releaseActiveTabQuery = resolve;
@@ -5673,14 +5702,14 @@ test.describe('Popup list chip behavior', () => {
             if (queryInfo?.active && queryInfo?.currentWindow) {
               window.__activeTabQueryBlockedForImeTest = true;
               await activeTabQueryGate;
-              return [{ id: 10001, url, title }];
+              return [tab];
             }
             return originalQuery(queryInfo);
           };
         };
         patchTabsQuery();
       },
-      { url, title: 'Popup CJK IME Pinyin Preedit' },
+      { id: tab.id, url, title: 'Popup CJK IME Pinyin Preedit' },
     );
     await popup.goto(`chrome-extension://${extensionId}/popup.html`, {
       waitUntil: 'domcontentloaded',
@@ -5710,6 +5739,7 @@ test.describe('Popup list chip behavior', () => {
     await popup.evaluate(() => window.__releaseActiveTabQueryForImeTest());
 
     const input = popup.locator('#listSearchInput');
+    await expect(popup.locator('#listPickerHost.list-picker')).toBeVisible();
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('y');
     await expect(input.locator('..')).toHaveAttribute(

@@ -10,6 +10,7 @@ import './browser-api.js';
 import { requirePrivilegedBrowserApis } from './browser-privileged-api.js';
 import {
   generateSlugFromUrl,
+  isInternalBrowserUrl,
   isSameDocumentPageUrl,
   isUnavailablePageUrl,
 } from './utils.js';
@@ -819,7 +820,7 @@ async function forwardSameDocumentNavigation(details) {
 }
 
 chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
-  if (details.frameId !== 0) return;
+  if (details.frameId !== 0 || isInternalBrowserUrl(details.url)) return;
   void forwardSameDocumentNavigation(details).catch((error) => {
     logError('[navigation] history update forwarding failed:', error);
   });

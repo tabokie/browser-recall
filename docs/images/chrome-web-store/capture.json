@@ -1,7 +1,7 @@
 {
   "inputs": {
     "docs/images/browser-popup-window.png": "e6e1ebf352ac9c7411661ee79c47309ed1649ae23c6b365e3930c292d4c80cbb",
-    "docs/images/browser-note-window.png": "eb52b3b85697ea9d4adfa565c990af19c2f9cc3c5e61e5936b4b4412836b4e46",
+    "docs/images/browser-note-window.png": "43c3cec2b83f7cb55ba0e84e55775b2ba0a925e56ed61e6abb8fe34a79030fae",
     "scripts/export-chrome-web-store-screenshots.mjs": "60033dba68024906d765601b319378e097171ebbc9d49ea704cf694e8709b1f6",
     "scripts/lib/store-screenshot.swift": "ed682f41a76d8d874a938c01c035a78e84db6c339c82f6034158310be4413ee5",
     "scripts/lib/store-screenshots.mjs": "1d9d69a289cd9c25e3964d09bbd917d80bdf841efa7838ae5cec65a04827fec1"
@@ -13,7 +13,7 @@
       "height": 800
     },
     "browser-note-window.png": {
-      "sha256": "8534f927e1ffffd97c13eb882a5b33bb37c2d49f4891a694d8b6d8b687698176",
+      "sha256": "08ab39714e12b7e2d90ad91fba5d6b8c237be47b8aaee7c20070f378cb41f083",
       "width": 1280,
       "height": 800
     }

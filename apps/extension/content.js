@@ -346,25 +346,29 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
 
   // ─── Page Reporting ───────────────────────────────────────────────────
 
+  async function sendPassiveRecordingMessage(action, fields) {
+    try {
+      // Tab lifecycle events can still reach this script after an extension reload.
+      const runtime = chrome.runtime;
+      if (typeof runtime?.sendMessage !== 'function') return;
+      const response = await runtime.sendMessage({
+        action,
+        recordingDocumentToken,
+        ...fields,
+      });
+      if (response?.success !== true) {
+        throw new Error(response?.error || `${action} failed`);
+      }
+    } catch (error) {
+      console.debug(`[content] Passive recording failed (${action}):`, error);
+    }
+  }
+
   function reportForUrl(url, delta) {
     if (!recordingEligible) return;
     if (getEmbeddedPageSlug()) return;
     if (pageIdentity.isUnavailablePageUrl(url)) return;
-    chrome.runtime
-      .sendMessage({
-        action: 'recordPageActivity',
-        recordingDocumentToken,
-        url,
-        ...delta,
-      })
-      .then((response) => {
-        if (response?.success !== true) {
-          throw new Error(response?.error || 'Page activity report failed');
-        }
-      })
-      .catch((error) => {
-        console.debug('[content] passive page activity report failed:', error);
-      });
+    void sendPassiveRecordingMessage('recordPageActivity', { url, ...delta });
   }
 
   // Track latest title locally; included in leave_page report.
@@ -490,18 +494,7 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
   function startAttention() {
     attentionActive = true;
     if (!recordingEligible) return;
-    chrome.runtime
-      .sendMessage({
-        action: 'startPageAttention',
-        recordingDocumentToken,
-      })
-      .then((response) => {
-        if (response?.success !== true)
-          throw new Error(response?.error || 'Attention start failed');
-      })
-      .catch((error) =>
-        console.debug('[content] attention start failed:', error),
-      );
+    void sendPassiveRecordingMessage('startPageAttention');
   }
 
   // Page leave/return: track foreground time only

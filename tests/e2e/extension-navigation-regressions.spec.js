@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { withCleanup } from '../smoke/desktop-test-cleanup.mjs';
 import { test, expect } from './fixtures.js';
 import {
   resetAndSeed,
@@ -125,6 +126,62 @@ async function countReloadWarnings(page, reloadMessage) {
 }
 
 test.describe('extension navigation regressions', () => {
+  test('skips forwarding History API updates on the browser Extensions page', async ({
+    extContext,
+    extensionId,
+    setupDir,
+  }) => {
+    void setupDir;
+    let page;
+    let worker;
+    await withCleanup(async () => {
+      page = await extContext.newPage();
+      const source = 'chrome://extensions/';
+      const target = `${source}?errors=${extensionId}`;
+      await page.goto(source);
+      worker = extContext.serviceWorkers()[0];
+      await worker.evaluate(
+        async ({ source, target }) => {
+          const [{ id: tabId }] = await chrome.tabs.query({ url: source });
+          const getTab = chrome.tabs.get;
+          let lookedUpTab = false;
+          globalThis.internalNavigationForwarded = undefined;
+          const record = (details) => {
+            if (details.tabId !== tabId || details.url !== target) return;
+            // The production listener runs first and starts the lookup before
+            // yielding for its first delivery attempt.
+            globalThis.internalNavigationForwarded = lookedUpTab;
+            globalThis.restoreInternalNavigationProbe();
+          };
+          globalThis.restoreInternalNavigationProbe = () => {
+            try {
+              chrome.webNavigation.onHistoryStateUpdated.removeListener(record);
+            } finally {
+              chrome.tabs.get = getTab;
+              delete globalThis.restoreInternalNavigationProbe;
+            }
+          };
+          chrome.tabs.get = function (id, ...args) {
+            if (id === tabId) lookedUpTab = true;
+            return getTab.call(this, id, ...args);
+          };
+          chrome.webNavigation.onHistoryStateUpdated.addListener(record);
+        },
+        { source, target },
+      );
+      await page.evaluate((url) => history.pushState({}, '', url), target);
+      await expect
+        .poll(() =>
+          worker.evaluate(() => globalThis.internalNavigationForwarded),
+        )
+        .toBe(false);
+    }, [
+      () =>
+        worker?.evaluate(() => globalThis.restoreInternalNavigationProbe?.()),
+      () => page?.close(),
+    ]);
+  });
+
   test('options shows the page-details shortcut and opens browser shortcut settings', async ({
     extContext,
     extensionId,
@@ -1312,7 +1369,7 @@ test.describe('extension navigation regressions', () => {
     await helper.close();
   });
 
-  test('passive page activity failure after extension reload does not show reload warning', async ({
+  test('passive recording handles synchronous messaging failures on a stale tab', async ({
     extContext,
     extensionId,
     localServer,
@@ -1332,24 +1389,33 @@ test.describe('extension navigation regressions', () => {
     const page = await extContext.newPage();
     await page.goto(url);
     await waitForContentScript(helper, page, url);
+    const cdp = await extContext.newCDPSession(page);
+    const exceptions = [];
+    cdp.on('Runtime.exceptionThrown', ({ exceptionDetails }) => {
+      exceptions.push(
+        exceptionDetails.exception?.description || exceptionDetails.text,
+      );
+    });
+    await cdp.send('Runtime.enable');
     await helper.evaluate(async (pageUrl) => {
       const [tab] = await chrome.tabs.query({ url: pageUrl });
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'ISOLATED',
         func: () => {
-          chrome.runtime.sendMessage = () =>
-            Promise.reject(
-              new Error('Extension context invalidated. Please refresh.'),
-            );
+          chrome.runtime.sendMessage = () => {
+            throw new Error('Extension context invalidated.');
+          };
+          document.dispatchEvent(new Event('resume'));
+          document.dispatchEvent(new Event('freeze'));
+          Object.defineProperty(chrome, 'runtime', { value: undefined });
+          document.dispatchEvent(new Event('resume'));
+          document.dispatchEvent(new Event('freeze'));
         },
       });
     }, url);
-
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(300);
-
+    await cdp.send('Runtime.evaluate', { expression: 'document.readyState' });
+    expect(exceptions).toEqual([]);
     expect(await countReloadWarnings(page, reloadMessage)).toBe(0);
 
     await page.close();
