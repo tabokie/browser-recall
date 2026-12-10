@@ -106,24 +106,22 @@ export function packageDesktopRelease({
     } catch {
       throw new Error('Signing the desktop update package failed');
     }
-    timeBuildStep('Release Cargo signature verification', () =>
+    timeBuildStep('Release update signature verification', () =>
       execFileSync(
         'cargo',
         [
-          'test',
+          'run',
           '--locked',
           '--release',
-          '-p',
-          'browser-recall-desktop',
-          '--test',
-          'desktop_updates',
-          'release_package_matches_embedded_public_key',
+          '--manifest-path',
+          path.join(root, 'scripts/verify-update/Cargo.toml'),
+          '--target-dir',
+          path.join(root, 'target'),
           '--',
-          '--ignored',
+          update,
         ],
         {
           cwd: root,
-          env: { ...process.env, BROWSER_RECALL_VERIFY_UPDATE_PACKAGE: update },
           stdio: 'inherit',
         },
       ),

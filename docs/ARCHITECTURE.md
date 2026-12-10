@@ -467,8 +467,11 @@ checkpoints. Extension code cannot access sync credentials or files.
 Local, release, and disk-image builds share staging, signing, verification, and
 atomic output replacement. One product version spans manifests, Cargo/npm metadata,
 lockfiles, and release tags. Release publishes Windows NSIS, macOS arm64/x64 disk
-images/updater archives, both extension ZIPs, signatures, update metadata, and
-checksums only after required checks pass.
+images and updater archives, both extension ZIPs, signatures, update metadata,
+and checksums. Release requires a successful manual continuous integration (CI)
+run for the dispatch commit and an unused version before using production credentials.
+CI exercises installation, updates, and browser behavior with disposable
+credentials. Both workflows use the same macOS package verifier.
 
 Native packaging and update checks run separately from browser simulations.
 macOS tray automation requires a disposable account; verified no-tray documentation

@@ -7,13 +7,15 @@ cache. Dependencies, npm caching, and Chromium installation run only when the
 rendering scenario is selected.
 
 macOS documentation validation shares the arm64 native job, reuses the finalized
-production bundle, and builds only the no-tray app. Lightweight registration tests
-always run. Regular CI has six jobs.
+desktop bundle, and builds only the no-tray app. Lightweight registration tests
+always run. Regular continuous integration (CI) has six jobs. Manual CI runs
+add the Intel Mac native validation job.
 
 `scripts/select-platform-checks.mjs` selects both expensive scenarios from complete
-push ranges or pull-request merge-base diffs, including renamed/deleted paths.
-Manual and release runs select both. The measurements below describe earlier
-policies and do not establish current performance.
+push ranges or pull request merge-base diffs, including renamed and deleted paths.
+Manual validation selects both scenarios. The Release workflow builds, signs,
+verifies, and publishes artifacts. The measurements below reflect earlier
+scheduling policies.
 
 ## Hosted measurements
 
@@ -35,8 +37,8 @@ Reordering the macOS frame test alone left its duration unchanged at about 3m 38
 Moving the same production-code test into `browser-recall-native-tests`, with only
 AppKit dependencies, reduced the measured step to 19s. The historical separate
 documentation job took 8m 36s, including a 3m 24s production-fixture build and
-4m 05s for documentation compilation/scenario. Current scheduling reuses the
-production bundle instead.
+4m 05s for documentation compilation and the scenario. Current scheduling reuses
+the bundle produced by the native validation job.
 
 Record run URL, source commit, cache outcome, and job/phase durations together.
 Compare cold and warm runs separately. Build/package/update phases report duration

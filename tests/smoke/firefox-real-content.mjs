@@ -459,6 +459,11 @@ console.error = (...args) => {
       '--start-url',
       initialUrl,
       '--arg=-headless',
+      // Firefox blocks toolbar popups while its update prompt is open. The
+      // loopback automation listener enables this test-only preference on release builds.
+      '--arg=--remote-debugging-port=0',
+      '--pref=remote.prefs.recommended=false',
+      '--pref=app.update.disabledForTesting=true',
       '--no-input',
       '--no-config-discovery',
       '--no-reload',

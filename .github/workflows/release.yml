@@ -23,15 +23,44 @@ jobs:
   prepare:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
+      - name: Require the main branch for a release
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo '::error::Dispatch the Release workflow from main.'
+          exit 1
+
+      - name: Require successful full-matrix CI on the release commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ci_runs=$(gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f head_sha="$GITHUB_SHA" -f event=workflow_dispatch |
+            jq -r --arg sha "$GITHUB_SHA" '
+              .workflow_runs[]
+              | select(.head_sha == $sha and .head_branch == "main"
+                and .status == "completed" and .conclusion == "success"
+                and .event == "workflow_dispatch")
+              | .html_url | strings')
+          if [[ -z "$ci_runs" ]]; then
+            echo "::error::Manual CI must pass on main for $GITHUB_SHA before Release can sign packages. Run Actions → CI → Run workflow to include Intel Mac validation."
+            exit 1
+          fi
+          printf 'Successful full-matrix CI on the release commit:\n%s\n' "$ci_runs"
+
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Validate release version and destination
+      - name: Validate release version and tag
         id: release
         uses: actions/github-script@v8
         with:
@@ -47,17 +76,36 @@ jobs:
             } else if (exists.status !== 1) {
               throw new Error('Could not check the existing release tag');
             }
-            try {
-              await github.rest.repos.getReleaseByTag({ ...context.repo, tag });
-              throw new Error(`${tag} already has a release; existing releases are never overwritten`);
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
             core.setOutput('tag', tag);
+
+  check-destination:
+    name: Check for an existing release or draft
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # GitHub only includes drafts in release listings for callers with push access.
+    permissions:
+      contents: write
+    steps:
+      - name: Require an unused release destination
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$RELEASE_TAG" '
+              .[]
+              | select(.tag_name == $tag or (.draft and .name == ("Browser Recall " + $tag)))
+              | true')
+          if [[ -n "$existing" ]]; then
+            echo "::error::A draft or published release for $RELEASE_TAG already exists."
+            exit 1
+          fi
 
   build-extensions:
     name: Build Chrome and Firefox extensions
-    needs: prepare
+    needs: [prepare, check-destination]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -101,14 +149,167 @@ jobs:
           retention-days: 7
 
   build:
-    name: Build desktop packages
-    needs: prepare
-    uses: ./.github/workflows/desktop-release-validation.yml
-    with:
-      production: true
-    secrets:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    name: Sign and package desktop (${{ matrix.platform }} ${{ matrix.arch }})
+    needs: [prepare, check-destination]
+    if: github.ref == 'refs/heads/main'
+    environment: release-signing
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            arch: x64
+            runner: windows-2025
+          - platform: macos
+            arch: arm64
+            runner: macos-15
+          - platform: macos
+            arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.platform == 'macos' && 90 || 60 }}
+    env:
+      RELEASE_ARCH: ${{ matrix.arch }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Check protected signing credentials
+        shell: bash
+        env:
+          RELEASE_PLATFORM: ${{ matrix.platform }}
+          UPDATER_KEY_CONFIGURED: ${{ secrets.RELEASE_TAURI_SIGNING_PRIVATE_KEY != '' }}
+          APPLE_CERTIFICATE_CONFIGURED: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          APPLE_NOTARIZATION_CONFIGURED: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$UPDATER_KEY_CONFIGURED" != true ]]; then
+            echo '::error::Set RELEASE_TAURI_SIGNING_PRIVATE_KEY in the release-signing environment.'
+            exit 1
+          fi
+          if [[ "$RELEASE_PLATFORM" == macos && "$APPLE_CERTIFICATE_CONFIGURED" != true ]]; then
+            echo '::error::Set APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD in the release-signing environment.'
+            exit 1
+          fi
+          if [[ "$RELEASE_PLATFORM" == macos && "$APPLE_NOTARIZATION_CONFIGURED" != true ]]; then
+            echo '::error::Set APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_PRIVATE_KEY in the release-signing environment.'
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: dtolnay/rust-toolchain@1.97.0
+
+      - name: Check native build architecture
+        run: node -e "if (process.arch !== process.env.RELEASE_ARCH) throw new Error('Runner architecture does not match the release asset')"
+
+      - run: npm ci
+
+      - name: Build with the production updater key
+        if: matrix.platform == 'windows'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.RELEASE_TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run build:release --workspace @browser-recall/desktop
+
+      - name: Sign and notarize the macOS release
+        if: matrix.platform == 'macos'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.RELEASE_TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.RELEASE_TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          : "${APPLE_CERTIFICATE:?Set the APPLE_CERTIFICATE environment secret}"
+          : "${APPLE_CERTIFICATE_PASSWORD:?Set the APPLE_CERTIFICATE_PASSWORD environment secret}"
+          : "${APPLE_API_KEY:?Set the APPLE_API_KEY environment secret}"
+          : "${APPLE_API_ISSUER:?Set the APPLE_API_ISSUER environment secret}"
+          : "${APPLE_API_PRIVATE_KEY:?Set the APPLE_API_PRIVATE_KEY environment secret}"
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Set the RELEASE_TAURI_SIGNING_PRIVATE_KEY environment secret}"
+
+          signing_dir=$(mktemp -d "$RUNNER_TEMP/macos-signing.XXXXXX")
+          keychain="$signing_dir/release.keychain-db"
+          previous_keychains=()
+          while IFS= read -r previous_keychain; do
+            previous_keychains+=("$previous_keychain")
+          done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"([^"]*)"[[:space:]]*$/\1/')
+          cleanup() {
+            security list-keychains -d user -s "${previous_keychains[@]}" || true
+            security delete-keychain "$keychain" || true
+            rm -rf "$signing_dir"
+          }
+          trap cleanup EXIT
+
+          keychain_password=$(openssl rand -hex 32)
+          echo "::add-mask::$keychain_password"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          # Include the G2 intermediate so the runner can build the Developer ID chain.
+          curl --fail --silent --show-error --location --retry 3 \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer \
+            -o "$signing_dir/DeveloperIDG2CA.cer"
+          echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $signing_dir/DeveloperIDG2CA.cer" | shasum -a 256 --check
+          security add-certificates -k "$keychain" "$signing_dir/DeveloperIDG2CA.cer"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 -D > "$signing_dir/certificate.p12"
+          security import "$signing_dir/certificate.p12" -k "$keychain" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$signing_dir/certificate.p12"
+          unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "${previous_keychains[@]}"
+          identities=$(security find-identity -v -p codesigning "$keychain" |
+            awk '/"Developer ID Application: / { print $2 }')
+          if [[ ! "$identities" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo '::error::Expected exactly one valid Developer ID Application identity in the release keychain.'
+            exit 1
+          fi
+          export APPLE_SIGNING_IDENTITY="$identities"
+          export APPLE_API_KEY_PATH="$signing_dir/notary-key.p8"
+          printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
+          unset APPLE_API_PRIVATE_KEY
+
+          npm run build:release --workspace @browser-recall/desktop
+
+          requirement="=certificate leaf = H\"$APPLE_SIGNING_IDENTITY\""
+          codesign --verify --deep --strict -R "$requirement" "dist/desktop/macos/app/Browser Recall.app"
+          disk_image="release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH.dmg"
+          codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$disk_image"
+          codesign --verify --strict -R "$requirement" "$disk_image"
+          notarization=$(xcrun notarytool submit "$disk_image" --key "$APPLE_API_KEY_PATH" \
+            --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 15m --output-format json)
+          if [[ $(jq -r '.status' <<< "$notarization") != Accepted ]]; then
+            echo "::error::Apple did not accept the disk image. Notarization submission $(jq -r '.id // "unknown"' <<< "$notarization")."
+            exit 1
+          fi
+          xcrun stapler staple "$disk_image"
+
+      - name: Verify the macOS disk image and update archive
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          node scripts/verify-macos-release.mjs \
+            "release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH" --require-notarization
+
+      - name: Verify dependency lockfiles stayed unchanged
+        run: git diff --exit-code -- Cargo.lock package-lock.json scripts/verify-update/Cargo.lock
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
   publish:
     name: Publish GitHub Release
@@ -119,7 +320,6 @@ jobs:
       contents: write
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RELEASE_DRAFT: ${{ inputs.draft }}
       RELEASE_PRERELEASE: ${{ inputs.prerelease }}
@@ -127,6 +327,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -162,11 +363,13 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
 
-      - name: Generate the signed update manifest
+      - name: Generate the update manifest
         run: node scripts/create-update-manifest.mjs
 
       - name: Create the release with installers, extensions, and signed updates
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cat > release-notes.md <<EOF
           Desktop installers, browser extensions, and signed updates from commit $GITHUB_SHA.
@@ -174,7 +377,8 @@ jobs:
           - **Windows x64:** run the setup executable. The installer checks Microsoft Edge WebView2 Runtime and installs it when needed.
           - **macOS Apple Silicon:** use the macos-arm64 disk image.
           - **macOS Intel:** use the macos-x64 disk image.
-          - **macOS:** open the disk image and drag Browser Recall.app into Applications. The app uses ad-hoc signing and is not notarized. macOS may require approval in Privacy & Security. Windows builds are unsigned and may show a SmartScreen warning.
+          - **macOS:** open the disk image and drag Browser Recall.app into Applications. The app and disk image are signed with Developer ID Application and notarized by Apple.
+          - **Windows:** builds are unsigned and may show a SmartScreen warning.
           - **Chrome/Chromium:** extract the extension-chrome ZIP, enable Developer mode in chrome://extensions, and use Load unpacked to select the extracted folder.
           - **Firefox:** extract the extension-firefox ZIP, open about:debugging#/runtime/this-firefox, and use Load Temporary Add-on to select manifest.json.
 

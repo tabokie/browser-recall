@@ -142,11 +142,10 @@ original deadline.
 
 Every installed-app smoke run retains startup stages, application logs, process
 output, source revision, runner image version, live WebView2 process versions, and
-readiness timing in `test-results/native-lifecycle/`. Both regular CI and Release upload the
-`windows-startup-diagnostics` artifact even when Windows verification passes.
-Compare the same source revision across both workflows; a passing run alone does
-not identify the cause of a slow run. Evidence capture runs before profile cleanup,
-and capture failures preserve the original error.
+readiness timing in `test-results/native-lifecycle/`. The regular CI workflow
+uploads the `windows-startup-diagnostics` artifact for successful and failed
+validation. Compare attempts on the same source revision to investigate slow runs.
+Evidence capture runs before profile cleanup and preserves the original error.
 
 The shared startup observer has real subprocess coverage for timely startup, late
 logging, exit, and stalls. Icon probes use asynchronous subprocesses bounded by
@@ -201,20 +200,25 @@ cache corruption or prove that the underlying failure is fixed.
 
 ## Hosted CI
 
-Regular CI has six jobs: coverage/lint, extension E2E, macOS visuals, Windows native
-validation, macOS arm64 native validation, and Windows extension rendering. Release
-also validates macOS x64. Website checks run in a separate workflow.
+Regular continuous integration (CI) runs coverage and lint checks, browser
+extension end-to-end tests, macOS visual tests, native validation on Windows x64
+and macOS arm64, and Windows extension rendering. Website checks run in a
+separate workflow.
 
-Native validation builds packages, verifies signatures and installation, and tests
-real updates/relaunch. Regular CI uses disposable signing keys; Release uses
-production credentials and publishes assets. Windows signing, cleanup, and artifact
-reports all run before a combined packaging gate.
+Run **Actions → CI → Run workflow** manually to include Intel Mac installation
+and update validation.
+
+Native validation builds packages with disposable signing keys and exercises
+installation, updates, and relaunch. Windows signing, cleanup, and artifact
+reports all run before a combined packaging gate. Release requires a successful
+manual CI run for the dispatch commit before using production credentials to
+build, verify, and publish packages for Windows x64 and both macOS architectures.
 
 `scripts/select-platform-checks.mjs` selects expensive Windows rendering and macOS
-documentation scenarios from full push ranges or pull-request merge-base diffs,
-including deleted/renamed paths. Manual/release runs select both. Invalid events
-fail; unavailable force-push predecessors explicitly select both. Lightweight
-macOS registration tests always run.
+documentation scenarios from full push ranges or pull request merge-base diffs,
+including deleted and renamed paths. An initial push, unavailable force-push
+predecessor, or manual validation selects both checks. Invalid events fail.
+Lightweight macOS registration tests always run in regular CI.
 
 Run small native launch/cleanup regressions before packaging. Reused artifacts
 must match the source revision, target, features, and toolchain. Fingerprints should

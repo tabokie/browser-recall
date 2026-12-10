@@ -40,11 +40,8 @@ function shellStep(name) {
 
 test('release preparation checks the desktop and extension versions before publishing', async () => {
   const script = workflow
-    .split('          script: |\n')[1]
-    .split('\n  build-extensions:')[0]
-    .split('\n')
-    .map((line) => line.slice(12))
-    .join('\n');
+    .split('      - name: Validate release version and tag\n')[1]
+    .match(/          script: \|\n((?: {12}[^\n]*\n)+)/)[1];
   const directory = mkdtempSync(
     path.join(tmpdir(), 'browser-recall-release-version-'),
   );
@@ -98,15 +95,6 @@ test('release preparation checks the desktop and extension versions before publi
         };
       },
       context: { repo: { owner: 'example', repo: 'browser-recall' } },
-      github: {
-        rest: {
-          repos: {
-            getReleaseByTag() {
-              throw { status: 404 };
-            },
-          },
-        },
-      },
       core: {
         setOutput(name, value) {
           outputs[name] = value;

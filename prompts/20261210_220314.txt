@@ -1,0 +1,102 @@
+- The version is now 1.0.3, let's build a new package and upload. App Store Connect is already opened in my browser.
+- How about now?
+- This is the instruction from earlier session, choose the information you need:
+
+> Continue the Browser Recall Mac App Store release in /Users/xyt/dev/browser-recall. Read docs/MAC_APP_STORE.md for signing, listing metadata, App Store Connect declarations, and App Review instructions.\
+> \
+> The macOS app record already exists in App Store Connect. The bundle ID is app.browser-recall.desktop and the Apple Developer Team ID is LNT23XMAPB.\
+> \
+> Apple’s validation-only check passed on November 23, 2026 for version 1.0.2, build 1.0.4. Use this signed installer for upload:\
+> &#x20; /Users/xyt/dev/browser-recall/dist/mac-app-store/Browser Recall-1.0.2-build-1.0.4.pkg\
+> \
+> \
+> \
+> The next step is upload, followed by TestFlight verification in a disposable macOS account. Before App Review submission, verify that the public Support and Privacy Policy links work and that Browser Recall Connector 1.0.2 or newer is live on both the Chrome Web Store and Firefox Add-ons. Use the guide for the declarations and review notes, and attach docs/review-bookmarks.html.
+- Why is the version in "distribution" not updated?
+- Do it, submit the latest version for review. That's the task assignment, you were not completing the task.
+- Firefox raises some warnings regarding 1.0.3 extension. I've opened the page in my browser, check them.
+- 1.0.1 has no warning?
+- Do you think they are worth fixing? Will fixes induce significant complexity in code structure?
+- Would thorough fixing simplify or complicate the code?
+- Fix them thoroughly
+- Why is it when opening a PDF in browser, the tab title is "C:\download\\\<name>.html"? Is this related to our extension? Or a quirk in Edge browser? I opened the PDF in my browser.
+- Let's sign the GitHub releases using my developer credentials. What are the env variables needed to be configured on GitHub CI?
+- Go ahead with the workflow updates. For `.p12`, where is it used? Because we have already uploaded several packages to App Store Connect with existing information I sent you.
+- Guide me how to generate a p12 for your use.
+- I already have a `certSigningRequest` generated before, presumably used to generate another key you need? Can I reuse it or do I need to generate a different one?
+- I am at step 2, the keychain app says the **Developer ID Application** entry is not trusted.
+- CI is failing on several jobs. Check them and fix them. Opened in my browser.
+- Why is the "Sign install and update" job showing up in normal CI runs?
+- Why is this job still skipped in Release action?
+- Sign job on windows is failing:
+Run npm run build:release --workspace @browser-recall/desktop\
+\
+\> @browser-recall/desktop@1.0.3 build:release\
+\> node ../../scripts/build-release-desktop.mjs\
+\
+file:///D:/a/browser-recall/browser-recall/scripts/build-release-desktop.mjs:141\
+&#x20;   throw new Error('TAURI_SIGNING_PRIVATE_KEY is required for release builds');\
+&#x20;         ^\
+\
+Error: TAURI_SIGNING_PRIVATE_KEY is required for release builds\
+&#x20;   at file:///D:/a/browser-recall/browser-recall/scripts/build-release-desktop.mjs:141:11\
+&#x20;   at ModuleJob.run (node:internal/modules/esm/module_job:561:25)\
+&#x20;   at async node:internal/modules/esm/loader:647:26\
+&#x20;   at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)\
+\
+Node.js v24.22.3\
+npm error Lifecycle script \`build:release\` failed with error:\
+npm error code 1\
+npm error path D:\a\browser-recall\browser-recall\apps\desktop\
+npm error workspace @browser-recall/desktop@1.0.3\
+npm error location D:\a\browser-recall\browser-recall\apps\desktop\
+npm error command failed\
+npm error command C:\Windows\system32\cmd.exe /d /s /c node ../../scripts/build-release-desktop.mjs
+- arm64 job is failing too:
+Run : "${APPLE_CERTIFICATE:?Set the APPLE_CERTIFICATE environment secret}"\
+/Users/runner/work/\_temp/7b191f4d-12a9-468e-9500-c563b40ca076.sh: line 1: APPLE_CERTIFICATE: Set the APPLE_CERTIFICATE environment secret
+- Latest commit fails on Desktop Visual Regression, probably flaky:
+Run npm run ci:test-desktop-visual\
+\
+\> browser-recall@1.0.3 ci:test-desktop-visual\
+\> npm run test:visual\
+\
+\
+\> browser-recall@1.0.3 test:visual\
+\> npm run build:desktop-ui && npm run test:visual:wkwebview && npm run test:visual:chromium && npm run test:visual:webkit\
+\
+\
+\> browser-recall@1.0.3 build:desktop-ui\
+\> node scripts/stage-app-assets.mjs desktop-ui\
+\
+/Users/runner/work/browser-recall/browser-recall/dist/desktop/ui\
+\
+\> browser-recall@1.0.3 test:visual:wkwebview\
+\> node tests/smoke/macos-wkwebview-chart-layout.mjs && node tests/smoke/macos-review-presentation.mjs\
+\
+WKWebView chart-to-list spacing remained stable\
+Native review readiness, cancellation, and content preservation passed (focus: AppKit)\
+\
+\> browser-recall@1.0.3 test:visual:chromium\
+\> playwright test tests/e2e/desktop-visual.spec.js\
+\
+\
+Running 135 tests using 1 worker\
+················································································\
+·········································\
+Timed out waiting 300s for the test suite to run\
+\
+Timed out waiting 300s for the teardown for test suite to run\
+\
+&#x20; 14 did not run\
+&#x20; 121 passed (5.0m)\
+&#x20; 2 errors were not a part of any test, see above for details
+- What is "Windows extension rendering" job?
+- Release should not run tests.
+- The draft release is completed, do you need to check the artifacts?
+- Check it on my browser, I have opened the release page
+- Rewind the last five commits locally to staging. We will commit them in one commit later.
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Fix them all
+- Fix them. For STAGING.txt, remove the lines around sensitive information only.
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

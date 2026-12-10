@@ -9,7 +9,9 @@ function run(command, args) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 120_000,
   });
+  if (result.error) throw result.error;
   const output = `${result.stdout || ''}${result.stderr || ''}`.trim();
   if (result.status !== 0) {
     throw new Error(output || `${command} exited with status ${result.status}`);

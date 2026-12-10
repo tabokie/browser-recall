@@ -154,9 +154,10 @@ See [Desktop app](docs/ARCHITECTURE.md#desktop-app) for review timing and persis
 
 ## GitHub releases and updates
 
-Run **Actions → Release → Run workflow** for a tested branch/tag, choosing draft
-or prerelease as needed. Every build uses the dispatch commit. Existing releases
-are never overwritten.
+Run continuous integration (CI) manually on `main` with **Actions → CI → Run
+workflow**. Once all platform checks pass, run **Actions → Release → Run
+workflow** for the same commit, choosing draft or prerelease as needed. Release
+rejects versions with an existing draft or published release.
 
 Root `package.json` defines the product version. Align desktop/extension package
 manifests, desktop Cargo/Tauri metadata, extension `manifest.json`, and both
@@ -172,11 +173,12 @@ workflow input rather than a version suffix. Tags use `v<version>`.
 | `browser-recall-v<version>-extension-<browser>.zip` | Chromium (`chrome`) or Firefox extension              |
 | `*.sig`, `latest.json`, `SHA256SUMS`                | Update signatures, update manifest, checksums         |
 
-Release waits for package, installation, update/relaunch, and extension archive
-checks. Extension ZIPs contain `manifest.json` at the root and are compared with
-production output. Native checks run on Windows x64 and both macOS architectures;
-regular CI omits macOS x64 and uses disposable updater keys. Only Release publishes
-packages, with artifacts retained for seven days before publication.
+CI runs installation and update tests for Windows x64 and Apple Silicon Macs
+using disposable updater keys. **Actions → CI → Run workflow** adds Intel Mac
+validation. Release builds Windows x64 and both macOS architectures with
+production credentials, verifies the signed packages and extension archives,
+and publishes them. Extension ZIPs contain `manifest.json` at the root and are
+compared with the build output. GitHub retains the build artifacts for seven days.
 
 For a local release build:
 
@@ -186,15 +188,33 @@ TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
   npm run build:release --workspace @browser-recall/desktop
 ```
 
-Set the GitHub secret `TAURI_SIGNING_PRIVATE_KEY` to the key's **contents**, and set
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when needed. The public key in `tauri.conf.json`
-must match. Keep a secure backup: replacing the trusted public key strands older
-installations. Never commit private keys.
+In GitHub, restrict the `release-signing` environment to the `main` branch and
+require approval from a trusted release reviewer. Review the dispatch commit
+before approving. If contributors have write access, protect `main` with pull
+request review and required CI checks. Store the private key's
+**contents** in the environment secret `RELEASE_TAURI_SIGNING_PRIVATE_KEY`. Use
+`RELEASE_TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key requires a password. The
+public key in `tauri.conf.json` must match. Keep a secure backup so existing
+installations can keep receiving updates.
 
-Update signatures are separate from operating-system signing. Default release
-packages use ad-hoc macOS signing without notarization and unsigned Windows
-binaries. Windows setup installs WebView2 when needed. Installation approval and
-SmartScreen still apply.
+Store the macOS credentials in the same `release-signing` environment as secrets.
+`APPLE_CERTIFICATE` is the base64-encoded Developer ID Application `.p12` export,
+and `APPLE_CERTIFICATE_PASSWORD` is its export password. `APPLE_API_KEY` is the
+App Store Connect team key ID, `APPLE_API_ISSUER` is its issuer ID, and
+`APPLE_API_PRIVATE_KEY` contains the `.p8` file. The production macOS job signs
+and notarizes the application and disk image, then verifies the notarization
+tickets. The Tauri updater signature covers the finalized update archive.
+
+To verify downloaded macOS release packages, pass the shared filename prefix of
+the disk image and updater archive to the same verifier used by CI and Release:
+
+```bash
+node scripts/verify-macos-release.mjs \
+  ~/Downloads/browser-recall-v1.0.3-macos-arm64 --require-notarization
+```
+
+Windows binaries are unsigned and may show a SmartScreen warning. Windows setup
+installs WebView2 when needed.
 
 Release builds check GitHub's latest stable published release five seconds after
 startup and every twelve hours. Settings provides manual checks, progress, errors,

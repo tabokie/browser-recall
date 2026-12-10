@@ -2,15 +2,6 @@ name: Desktop Release Validation
 
 on:
   workflow_call:
-    inputs:
-      production:
-        default: false
-        type: boolean
-    secrets:
-      TAURI_SIGNING_PRIVATE_KEY:
-        required: false
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
-        required: false
 
 permissions:
   contents: read
@@ -21,24 +12,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Intel Mac packages are built and validated only when publishing a release.
         platform: [macos]
-        arch: ${{ fromJSON(inputs.production && '["arm64","x64"]' || '["arm64"]') }}
+        arch: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["arm64","x64"]' || '["arm64"]') }}
         include:
           - platform: windows
             arch: x64
-    runs-on: ${{ matrix.platform == 'windows' && 'windows-2025' || matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2025' || matrix.arch == 'x64' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 60
     env:
       RELEASE_ARCH: ${{ matrix.arch }}
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -47,8 +36,6 @@ jobs:
 
       - name: Select optional platform checks from changed inputs
         id: platform_checks
-        env:
-          BROWSER_RECALL_CI_PRODUCTION: ${{ inputs.production }}
         run: node scripts/select-platform-checks.mjs
 
       - uses: dtolnay/rust-toolchain@1.97.0
@@ -69,7 +56,6 @@ jobs:
           echo "RELEASE_TAG=v$release_version" >> "$GITHUB_ENV"
 
       - name: Prepare disposable CI signing key
-        if: ${{ !inputs.production }}
         run: node scripts/prepare-ci-release.mjs
 
       - name: Verify Windows signing
@@ -111,6 +97,7 @@ jobs:
 
       # The frame regression imports production code through a minimal AppKit
       # package so Cargo does not build the Tauri application for this check.
+
       - name: Verify native window frame restoration
         if: matrix.platform == 'macos' && matrix.arch == 'arm64'
         run: cargo test --locked --release -p browser-recall-native-tests --test macos_window_frame
@@ -123,7 +110,22 @@ jobs:
           cargo test --locked --release -p browser-recall-desktop --no-default-features --features mac-app-store --test reviews --test build_prerequisites --test shell_contract
           cargo test --locked --release -p browser-recall-daemon --no-default-features --features mac-app-store --test command_authority
 
-      - run: npm run build:release --workspace @browser-recall/desktop
+      - name: Build with the disposable updater key
+        run: npm run build:release --workspace @browser-recall/desktop
+
+      - name: Verify the signed package through the desktop updater
+        shell: bash
+        env:
+          RELEASE_PLATFORM: ${{ matrix.platform }}
+        run: |
+          if [[ "$RELEASE_PLATFORM" == macos ]]; then
+            package="release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH.app.tar.gz"
+          else
+            package="release-assets/browser-recall-$RELEASE_TAG-windows-x64-setup.exe"
+          fi
+          BROWSER_RECALL_VERIFY_UPDATE_PACKAGE="$GITHUB_WORKSPACE/$package" \
+            cargo test --locked --release -p browser-recall-desktop --test desktop_updates \
+              release_package_matches_embedded_public_key -- --ignored
 
       - name: Verify Windows installation and installed application
         if: matrix.platform == 'windows'
@@ -163,16 +165,8 @@ jobs:
         if: matrix.platform == 'macos'
         shell: bash
         run: |
-          extracted="$RUNNER_TEMP/release-check"
-          mkdir -p "$extracted"
-          tar -xzf "release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH.app.tar.gz" -C "$extracted"
-          node scripts/verify-macos-app-bundle.mjs "$extracted/Browser Recall.app"
-          mount="$RUNNER_TEMP/dmg-check"
-          mkdir -p "$mount"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH.dmg"
-          trap 'hdiutil detach "$mount"' EXIT
-          node scripts/verify-macos-app-bundle.mjs "$mount/Browser Recall.app"
-          test -L "$mount/Applications"
+          node scripts/verify-macos-release.mjs \
+            "release-assets/browser-recall-$RELEASE_TAG-macos-$RELEASE_ARCH"
 
       - name: Verify native update, relaunch, and retained collection
         run: node tests/smoke/desktop-update-lifecycle.mjs
@@ -186,8 +180,9 @@ jobs:
           BROWSER_RECALL_ISOLATED_MACOS_SESSION: '1'
         run: node tests/smoke/macos-desktop-window-lifecycle.mjs
 
-      # Reuse the finalized production app; the scenario builds only the no-tray
+      # Reuse the finalized desktop app; the scenario builds only the no-tray
       # documentation app. Unrelated changes retain the cheap registration tests.
+
       - name: Verify documentation builds preserve app URL routing
         if: matrix.platform == 'macos' && matrix.arch == 'arm64' && steps.platform_checks.outputs.macos_documentation == 'true'
         env:
@@ -195,7 +190,7 @@ jobs:
         run: node tests/smoke/macos-documentation-url-routing.mjs
 
       - name: Verify dependency lockfiles stayed unchanged
-        run: git diff --exit-code -- Cargo.lock package-lock.json
+        run: git diff --exit-code -- Cargo.lock package-lock.json scripts/verify-update/Cargo.lock
 
       - name: Inspect macOS build executables after a failure
         if: failure() && matrix.platform == 'macos'
@@ -210,7 +205,7 @@ jobs:
             fi
           } | tee test-results/native-build/executables.txt
 
-      - name: Preserve native release failure diagnostics
+      - name: Preserve native validation failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -230,15 +225,6 @@ jobs:
           name: windows-startup-diagnostics
           path: test-results/native-lifecycle/browser-recall-windows-native-smoke-*/
           if-no-files-found: ignore
-          retention-days: 7
-
-      - uses: actions/upload-artifact@v7
-        if: inputs.production
-        with:
-          name: release-${{ matrix.platform }}-${{ matrix.arch }}
-          path: release-assets/*
-          if-no-files-found: error
-          compression-level: 0
           retention-days: 7
 
   windows-extension:
@@ -262,8 +248,6 @@ jobs:
 
       - name: Select optional platform checks from changed inputs
         id: platform_checks
-        env:
-          BROWSER_RECALL_CI_PRODUCTION: ${{ inputs.production }}
         run: node scripts/select-platform-checks.mjs
 
       - name: Restore npm cache for selected Windows rendering check

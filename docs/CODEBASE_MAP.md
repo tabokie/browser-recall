@@ -127,38 +127,40 @@ Paths below are relative to `packages/core/`.
 
 Paths below are relative to `scripts/` unless stated otherwise.
 
-| File                                                                                              | Responsibility                                            |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `stage-app-assets.mjs`, `desktop-build-plan.mjs`                                                  | Asset staging and platform selection                      |
-| `build-desktop.mjs`, `build-tauri-app.mjs`, `build-release-desktop.mjs`                           | Local/release build orchestration                         |
-| `collect-desktop-artifacts.mjs`, `finalize-desktop-build.mjs`                                     | Verified output replacement and recovery                  |
-| `lib/desktop-signing.mjs`, `windows-code-signing.ps1`                                             | Certificate selection and signing                         |
-| `finalize-macos-app-bundle.mjs`, `verify-macos-app-bundle.mjs`                                    | macOS signing and verification                            |
-| `lib/desktop-disk-image.mjs`, `create-update-manifest.mjs`                                        | Disk images and updater metadata                          |
-| `prepare-ci-release.mjs`, `verify-windows-installed-executable.mjs`                               | Disposable signing setup and installer payload comparison |
-| `lib/product-version.mjs`, `lib/build-timing.mjs`                                                 | Version validation and phase timing                       |
-| `dev-desktop.mjs`, `lib/macos-native-session.mjs`                                                 | Guarded native launches                                   |
-| `manual-test-browser.mjs`, `lib/manual-seed.mjs`, `lib/seed-builder.mjs`                          | Manual fixtures and daemon-backed seeding                 |
-| `migrate-snapshot-identity.mjs`                                                                   | Snapshot metadata migration                               |
-| `rust-coverage.mjs`, `test-coverage-monitor.mjs`                                                  | Coverage and test-growth guard                            |
-| `generate-icons.mjs`                                                                              | Native icon slots, extension/tray assets                  |
-| `capture-documentation.mjs`, `capture-browser-documentation.mjs`                                  | Desktop/browser captures                                  |
-| `lib/documentation-details.mjs`                                                                   | Native bookmark import scenario                           |
-| `lib/documentation-detail-media.mjs`, `lib/documentation-detail-media.swift`                      | Cropped GIFs, still images, and capture provenance        |
-| `lib/documentation-detail-check.mjs`                                                              | GIF structure, looping, and provenance checks             |
-| `generate-documentation-gifs.mjs`, `documentation-gifs.json`                                      | Focused GIF generation from saved captures                |
-| `lib/documentation-gif.mjs`                                                                       | GIF frame selection and timing without recompression      |
-| `lib/documentation-gif-frame.swift`                                                               | Shared camera for cached native windows and wallpaper     |
-| `lib/documentation-gif-clicks.swift`                                                              | Cached zoom and contrasting click rings                   |
-| `documentation-tauri.conf.json`, `documentation-info.plist`, `verify-macos-documentation-app.mjs` | No-tray/no-URL-scheme capture bundles                     |
-| `lib/documentation-seed.mjs`, `lib/documentation-window.swift`                                    | Capture data and native window control                    |
-| `lib/documentation-native-capture.mjs`, `lib/documentation-image-spec.mjs`                        | Compilation, geometry, pixel stability                    |
-| `lib/documentation-freshness.mjs`, `check-documentation-screenshots.mjs`                          | Capture fingerprints and image checks                     |
-| `compose-documentation-hero.mjs`, `export-chrome-web-store-screenshots.mjs`                       | Hero composition and store exports                        |
-| `lib/store-screenshots.mjs`, `lib/store-screenshot.swift`                                         | Store provenance and RGB conversion                       |
-| `select-platform-checks.mjs`                                                                      | Relevant-change selection for expensive checks            |
-| `build-website.mjs`, `serve-website.mjs`                                                          | Static build and project-path preview                     |
-| `generate-website-finder.mjs`                                                                     | Finder sample files generated with production replay      |
+| File                                                                                              | Responsibility                                             |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `stage-app-assets.mjs`, `desktop-build-plan.mjs`                                                  | Asset staging and platform selection                       |
+| `build-desktop.mjs`, `build-tauri-app.mjs`, `build-release-desktop.mjs`                           | Local/release build orchestration                          |
+| `collect-desktop-artifacts.mjs`, `finalize-desktop-build.mjs`                                     | Verified output replacement and recovery                   |
+| `lib/desktop-signing.mjs`, `windows-code-signing.ps1`                                             | Certificate selection and signing                          |
+| `finalize-macos-app-bundle.mjs`, `verify-macos-app-bundle.mjs`                                    | macOS signing and verification                             |
+| `verify-macos-release.mjs`                                                                        | Disk image, updater archive, and notarization verification |
+| `lib/desktop-disk-image.mjs`, `create-update-manifest.mjs`                                        | Disk images and updater metadata                           |
+| `verify-update/`                                                                                  | Updater package signature verification                     |
+| `prepare-ci-release.mjs`, `verify-windows-installed-executable.mjs`                               | Disposable signing setup and installer payload comparison  |
+| `lib/product-version.mjs`, `lib/build-timing.mjs`                                                 | Version validation and phase timing                        |
+| `dev-desktop.mjs`, `lib/macos-native-session.mjs`                                                 | Guarded native launches                                    |
+| `manual-test-browser.mjs`, `lib/manual-seed.mjs`, `lib/seed-builder.mjs`                          | Manual fixtures and daemon-backed seeding                  |
+| `migrate-snapshot-identity.mjs`                                                                   | Snapshot metadata migration                                |
+| `rust-coverage.mjs`, `test-coverage-monitor.mjs`                                                  | Coverage and test-growth guard                             |
+| `generate-icons.mjs`                                                                              | Native icon slots, extension/tray assets                   |
+| `capture-documentation.mjs`, `capture-browser-documentation.mjs`                                  | Desktop/browser captures                                   |
+| `lib/documentation-details.mjs`                                                                   | Native bookmark import scenario                            |
+| `lib/documentation-detail-media.mjs`, `lib/documentation-detail-media.swift`                      | Cropped GIFs, still images, and capture provenance         |
+| `lib/documentation-detail-check.mjs`                                                              | GIF structure, looping, and provenance checks              |
+| `generate-documentation-gifs.mjs`, `documentation-gifs.json`                                      | Focused GIF generation from saved captures                 |
+| `lib/documentation-gif.mjs`                                                                       | GIF frame selection and timing without recompression       |
+| `lib/documentation-gif-frame.swift`                                                               | Shared camera for cached native windows and wallpaper      |
+| `lib/documentation-gif-clicks.swift`                                                              | Cached zoom and contrasting click rings                    |
+| `documentation-tauri.conf.json`, `documentation-info.plist`, `verify-macos-documentation-app.mjs` | No-tray/no-URL-scheme capture bundles                      |
+| `lib/documentation-seed.mjs`, `lib/documentation-window.swift`                                    | Capture data and native window control                     |
+| `lib/documentation-native-capture.mjs`, `lib/documentation-image-spec.mjs`                        | Compilation, geometry, pixel stability                     |
+| `lib/documentation-freshness.mjs`, `check-documentation-screenshots.mjs`                          | Capture fingerprints and image checks                      |
+| `compose-documentation-hero.mjs`, `export-chrome-web-store-screenshots.mjs`                       | Hero composition and store exports                         |
+| `lib/store-screenshots.mjs`, `lib/store-screenshot.swift`                                         | Store provenance and RGB conversion                        |
+| `select-platform-checks.mjs`                                                                      | Relevant-change selection for expensive checks             |
+| `build-website.mjs`, `serve-website.mjs`                                                          | Static build and project-path preview                      |
+| `generate-website-finder.mjs`                                                                     | Finder sample files generated with production replay       |
 
 Website sections and demo sizing live in `website/index.html`, `website/styles.css`,
 and `website/main.js`. Embedded presentation lives in `website/demos/`.
@@ -174,13 +176,13 @@ HTTPS page-view counting lives in `website/analytics.js`.
 `website/demos/finder-data.json` contains the generated sample library.
 `playwright.website.config.js` and `tests/website/` cover website behavior.
 
-| Workflow/configuration                                  | Responsibility                                               |
-| ------------------------------------------------------- | ------------------------------------------------------------ |
-| `.github/workflows/ci.yml`                              | Regular verification matrix                                  |
-| `.github/workflows/desktop-release-validation.yml`      | Native packages, installation, updates, platform regressions |
-| `.github/workflows/release.yml`                         | Manual verified release publication                          |
-| `.github/workflows/website.yml`                         | Website checks and GitHub Pages deployment                   |
-| `package.json`, `rust-toolchain.toml`, `.gitattributes` | Commands, Rust pin, checkout line endings                    |
+| Workflow/configuration                                  | Responsibility                                           |
+| ------------------------------------------------------- | -------------------------------------------------------- |
+| `.github/workflows/ci.yml`                              | Regular verification matrix                              |
+| `.github/workflows/desktop-release-validation.yml`      | CI installation, updates, and platform regressions       |
+| `.github/workflows/release.yml`                         | Manual packaging, signing, verification, and publication |
+| `.github/workflows/website.yml`                         | Website checks and GitHub Pages deployment               |
+| `package.json`, `rust-toolchain.toml`, `.gitattributes` | Commands, Rust pin, checkout line endings                |
 
 ## Verification
 

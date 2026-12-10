@@ -6,7 +6,6 @@ const sharedInputs = new Set([
   'package.json',
   'package-lock.json',
   '.github/workflows/ci.yml',
-  '.github/workflows/release.yml',
   '.github/workflows/desktop-release-validation.yml',
   'scripts/select-platform-checks.mjs',
   'tests/integration/platform-check-selection.test.js',
@@ -66,19 +65,13 @@ function commit(value, field) {
 }
 
 function selectChecks() {
-  const production = process.env.BROWSER_RECALL_CI_PRODUCTION;
-  if (!['true', 'false'].includes(production))
-    throw new Error('BROWSER_RECALL_CI_PRODUCTION must be true or false');
   const all = (reason) => ({
     windows_extension: true,
     macos_documentation: true,
     reason,
   });
-  if (
-    production === 'true' ||
-    process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
-  )
-    return all('Release or manual validation runs both platform checks');
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch')
+    return all('Manual validation runs both platform checks');
 
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   let range;

@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -169,5 +170,3 @@ jobs:
   desktop-release:
     name: Desktop Release Validation
     uses: ./.github/workflows/desktop-release-validation.yml
-    with:
-      production: false

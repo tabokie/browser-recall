@@ -39,7 +39,7 @@ function repository() {
   };
   write('README.md');
   const base = commit();
-  const run = (eventName, event, production = 'false') => {
+  const run = (eventName, event) => {
     const eventFile = path.join(work, 'event.json');
     const output = path.join(work, 'output');
     writeFileSync(eventFile, JSON.stringify(event));
@@ -51,7 +51,6 @@ function repository() {
         GITHUB_EVENT_NAME: eventName,
         GITHUB_EVENT_PATH: eventFile,
         GITHUB_OUTPUT: output,
-        BROWSER_RECALL_CI_PRODUCTION: production,
       },
       encoding: 'utf8',
       timeout: 10000,
@@ -136,32 +135,30 @@ test('pull request selection includes every branch commit and excludes changes m
   }
 });
 
-test('manual and release validation always run both checks; malformed events fail instead of skipping', () => {
+test('manual validation runs both checks and malformed events fail instead of skipping', () => {
   const repo = repository();
   try {
-    for (const [eventName, event, production] of [
-      ['workflow_dispatch', {}, 'false'],
-      ['push', { before: repo.base, after: repo.base }, 'true'],
-      ['push', { before: '0'.repeat(40), after: repo.base }, 'false'],
-      ['push', { before: '1'.repeat(40), after: repo.base }, 'false'],
+    for (const [eventName, event] of [
+      ['workflow_dispatch', {}],
+      ['push', { before: '0'.repeat(40), after: repo.base }],
+      ['push', { before: '1'.repeat(40), after: repo.base }],
     ]) {
-      const result = repo.run(eventName, event, production);
+      const result = repo.run(eventName, event);
       expect(result.status, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
         windows_extension: true,
         macos_documentation: true,
       });
     }
-    for (const [eventName, event, production] of [
-      ['push', { after: repo.base }, 'false'],
-      ['pull_request', { pull_request: { base: { sha: repo.base } } }, 'false'],
-      ['push', { before: repo.base, after: repo.base }, 'unknown'],
-      ['schedule', {}, 'false'],
+    for (const [eventName, event] of [
+      ['push', { after: repo.base }],
+      ['pull_request', { pull_request: { base: { sha: repo.base } } }],
+      ['schedule', {}],
     ]) {
-      const result = repo.run(eventName, event, production);
+      const result = repo.run(eventName, event);
       expect(result.status).toBe(1);
       expect(result.stderr).toMatch(
-        /Missing or invalid|must be true or false|Unsupported GitHub event/,
+        /Missing or invalid|Unsupported GitHub event/,
       );
       expect(result.output).toBe('');
     }
