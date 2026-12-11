@@ -1,11 +1,7 @@
-import { layoutListChips, listChipHtml } from './popup-list-elements.js';
-import { snapshotRowHtml } from './popup-snapshot-elements.js';
+import { createListChip, layoutListChips } from './popup-list-elements.js';
+import { createSnapshotRow } from './popup-snapshot-elements.js';
 // Popup — current-page dashboard
-import {
-  generateSlugFromUrl,
-  escapeHtml,
-  isUnavailablePageUrl,
-} from './utils.js';
+import { generateSlugFromUrl, isUnavailablePageUrl } from './utils.js';
 import { logDebug, logError } from './logger.js';
 import { createPopupNoteSession } from './popup-note-session.js';
 import { affectsPopupPage } from './popup-mutations.js';
@@ -29,7 +25,7 @@ import {
 
 const extensionSurface = globalThis.browserRecallExtensionSurface;
 if (
-  !extensionSurface?.highlightEntryHtml ||
+  !extensionSurface?.createHighlightEntry ||
   !extensionSurface?.openHighlightNoteEditor
 ) {
   throw new Error(
@@ -412,7 +408,7 @@ function renderPageDiagnostic({
     detailEl.style.display = detailText ? 'block' : 'none';
   }
   if (actionsEl) {
-    actionsEl.innerHTML = '';
+    actionsEl.replaceChildren();
     actionsEl.style.display = actions.length > 0 ? 'flex' : 'none';
     for (const action of actions) {
       const button = document.createElement('button');
@@ -632,7 +628,7 @@ function clearPageDiagnosticContent() {
   const actions = document.getElementById('pageDiagnosticActions');
   if (actions) {
     actions.style.display = 'none';
-    actions.innerHTML = '';
+    actions.replaceChildren();
   }
 }
 
@@ -650,19 +646,19 @@ function resetDashboardSections() {
   }
   clearPageDiagnosticContent();
   const attention = document.getElementById('attentionGrid');
-  if (attention) attention.innerHTML = '';
+  attention?.replaceChildren();
   const listChips = document.getElementById('listChips');
-  if (listChips) listChips.innerHTML = '';
+  listChips?.replaceChildren();
   const listCount = document.getElementById('listCount');
   if (listCount) listCount.textContent = '00';
   const markupControls = document.getElementById('markupControls');
-  if (markupControls) markupControls.innerHTML = '';
+  markupControls?.replaceChildren();
   const highlights = document.getElementById('highlightList');
-  if (highlights) highlights.innerHTML = '';
+  highlights?.replaceChildren();
   const annotationCount = document.getElementById('annotationCount');
   if (annotationCount) annotationCount.textContent = '00';
   const snapshots = document.getElementById('snapshotList');
-  if (snapshots) snapshots.innerHTML = '';
+  snapshots?.replaceChildren();
   const snapshotCount = document.getElementById('snapshotCount');
   if (snapshotCount) snapshotCount.textContent = '00';
 }
@@ -727,25 +723,24 @@ function renderSnapshots(snapshots) {
   const section = document.getElementById('snapshotSection');
   if (count) count.textContent = String(snapshots.length).padStart(2, '0');
   if (snapshots.length === 0) {
-    container.innerHTML = '';
+    container.replaceChildren();
     section?.classList.add('is-empty');
     showSection('snapshotSection');
     return;
   }
   section?.classList.remove('is-empty');
 
-  container.innerHTML = snapshots
-    .map((snapshot) =>
-      snapshotRowHtml(snapshot, {
+  const rows = document.createDocumentFragment();
+  const deleteTitle = tr('extensionDeleteSnapshot', 'Delete snapshot');
+  for (const snapshot of snapshots) {
+    rows.append(
+      createSnapshotRow(document, snapshot, {
         timeLabel: formatTimestamp(snapshot.timestamp),
-        deleteTitle: tr(
-          'extensionDeleteSnapshot',
-          'Delete snapshot',
-          undefined,
-        ),
+        deleteTitle,
       }),
-    )
-    .join('');
+    );
+  }
+  container.replaceChildren(rows);
 
   // Attach delete handlers
   container.querySelectorAll('.delete-btn').forEach((btn) => {
@@ -783,7 +778,18 @@ function renderVisitsAndLikes(entry) {
   const container = document.getElementById('attentionGrid');
   if (!section || !container) return;
 
-  const items = [];
+  const items = document.createDocumentFragment();
+  const appendMetric = (label, value) => {
+    const item = document.createElement('span');
+    item.className = 'attention-item';
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    const metric = document.createElement('span');
+    metric.className = 'metric-value';
+    metric.textContent = value;
+    item.append(heading, metric);
+    items.append(item);
+  };
 
   if (!entry || typeof entry !== 'object' || !Array.isArray(entry.visitDates)) {
     throw new Error('Popup page projection is missing visitDates');
@@ -804,20 +810,16 @@ function renderVisitsAndLikes(entry) {
       });
     const sorted = [...visitDates].sort((a, b) => a - b);
     const first = parse(sorted[0]);
-    items.push(
-      `<span class="attention-item"><strong>${escapeHtml(tr('extensionFirst', 'First'))}</strong><span class="metric-value">${fmtDate(first)}</span></span>`,
-    );
+    appendMetric(tr('extensionFirst', 'First'), fmtDate(first));
   }
 
   const likes = entry?.likes || 0;
   if (likes > 0) {
-    items.push(
-      `<span class="attention-item"><strong>${escapeHtml(tr('extensionLiked', 'Liked', undefined))}</strong><span class="metric-value">${likes}</span></span>`,
-    );
+    appendMetric(tr('extensionLiked', 'Liked'), likes);
   }
 
-  if (items.length > 0) {
-    container.innerHTML = items.join('');
+  if (items.hasChildNodes()) {
+    container.replaceChildren(items);
     showSection('visitsLikesSection');
   } else {
     hideSection('visitsLikesSection');
@@ -978,24 +980,23 @@ function renderNotes(notes) {
   if (count) count.textContent = String(textNotes.length).padStart(2, '0');
 
   if (textNotes.length === 0) {
-    container.innerHTML = '';
+    container.replaceChildren();
     hideSection('notesSection');
     return;
   }
 
-  container.innerHTML = textNotes
-    .map((note) =>
-      extensionSurface.highlightEntryHtml(note, {
-        deleteWhileEditing: true,
-        deleteTitle: tr(
-          'extensionDeleteHighlight',
-          'Delete highlight',
-          undefined,
-        ),
-        editTitle: tr('extensionEditNote', 'Edit note', undefined),
-      }),
-    )
-    .join('');
+  const entries = document.createDocumentFragment();
+  const options = {
+    deleteWhileEditing: true,
+    deleteTitle: tr('extensionDeleteHighlight', 'Delete highlight'),
+    editTitle: tr('extensionEditNote', 'Edit note'),
+  };
+  for (const note of textNotes) {
+    entries.append(
+      extensionSurface.createHighlightEntry(document, note, options),
+    );
+  }
+  container.replaceChildren(entries);
 
   bindHighlightActions(container);
   showSection('notesSection');
@@ -1151,7 +1152,7 @@ function syncListPickerOptionToggle(listId, pinned) {
   if (!option) return false;
   option.classList.toggle('selected', pinned);
   const check = option.querySelector('.list-picker-row-check');
-  if (check) check.innerHTML = pinned ? '&#10003;' : '';
+  if (check) check.textContent = pinned ? '✓' : '';
   return true;
 }
 
@@ -1211,11 +1212,15 @@ function renderListChips(listOverride = null) {
       chip.textContent = list.name;
     });
   } else {
-    let html = displayLists.map(listChipHtml).join('');
-
-    html += `<span class="list-add-btn" id="listAddBtn" title="${escapeHtml(tr('extensionAddToList', 'Add to list', undefined))}">+</span>`;
-
-    container.innerHTML = html;
+    const chips = document.createDocumentFragment();
+    for (const list of displayLists)
+      chips.append(createListChip(document, list));
+    const add = document.createElement('span');
+    add.className = 'list-add-btn';
+    add.id = 'listAddBtn';
+    add.title = tr('extensionAddToList', 'Add to list');
+    add.textContent = '+';
+    container.replaceChildren(chips, add);
   }
 
   if (!listChipsClickBound) {
@@ -1343,7 +1348,7 @@ function closeListPicker() {
   if (existing) {
     existing.className = 'list-picker-host';
     existing.removeAttribute('style');
-    document.getElementById('listPickerOptions').innerHTML = '';
+    document.getElementById('listPickerOptions').replaceChildren();
   }
   document.removeEventListener('click', pickerOutsideClickHandler);
   ensureListSearchCapture();
@@ -1563,37 +1568,51 @@ function openListPicker(lists, options = {}) {
 
   function renderPickerRows() {
     if (!isCurrentPicker()) return;
-    const query = input.value.trim().toLowerCase();
+    const inputVal = input.value.trim();
+    const query = inputVal.toLowerCase();
     const filtered = query
-      ? pickerLists.filter((c) => c.name.toLowerCase().startsWith(query))
+      ? pickerLists.filter((list) => list.name.toLowerCase().startsWith(query))
       : pickerLists;
 
-    let rowsHtml = filtered
-      .map((c) => {
-        const pinned = c.containsPage;
-        return `<div class="list-picker-option list-picker-row${pinned ? ' selected' : ''}" id="listPickerOption-list-${escapeHtml(c.slug)}" role="option" data-list-id="${c.slug}">
-        <span class="list-picker-row-check">${pinned ? '&#10003;' : ''}</span>
-        <span>${escapeHtml(c.name)}</span>
-      </div>`;
-      })
-      .join('');
+    const rows = document.createDocumentFragment();
+    for (const list of filtered) {
+      const row = document.createElement('div');
+      row.className = 'list-picker-option list-picker-row';
+      row.classList.toggle('selected', list.containsPage);
+      row.id = `listPickerOption-list-${list.slug}`;
+      row.setAttribute('role', 'option');
+      row.dataset.listId = list.slug;
+      const check = document.createElement('span');
+      check.className = 'list-picker-row-check';
+      check.textContent = list.containsPage ? '✓' : '';
+      const name = document.createElement('span');
+      name.textContent = list.name;
+      row.append(check, name);
+      rows.append(row);
+    }
 
-    // Show create option if input doesn't exactly match any existing list
-    const inputVal = input.value.trim();
-    if (inputVal) {
-      const exactMatch = pickerLists.some(
-        (c) => c.name.toLowerCase() === inputVal.toLowerCase(),
+    if (query && !filtered.some((list) => list.name.toLowerCase() === query)) {
+      const create = document.createElement('div');
+      create.className = 'list-picker-option list-picker-create';
+      create.id = 'listPickerCreate';
+      create.setAttribute('role', 'option');
+      create.textContent = tr(
+        'extensionCreateListNamed',
+        `Create "${inputVal}"`,
+        [inputVal],
       );
-      if (!exactMatch) {
-        rowsHtml += `<div class="list-picker-option list-picker-create" id="listPickerCreate" role="option">${escapeHtml(tr('extensionCreateListNamed', `Create "${inputVal}"`, [inputVal]))}</div>`;
-      }
+      rows.append(create);
     }
 
-    if (!rowsHtml) {
-      rowsHtml = `<div style="padding: 8px 10px; font-size: 11px; color: #999; text-align: center;">${escapeHtml(tr('extensionNoLists', 'No lists', undefined))}</div>`;
+    if (!rows.hasChildNodes()) {
+      const empty = document.createElement('div');
+      empty.style.cssText =
+        'padding: 8px 10px; font-size: 11px; color: #999; text-align: center;';
+      empty.textContent = tr('extensionNoLists', 'No lists');
+      rows.append(empty);
     }
 
-    optionsEl.innerHTML = rowsHtml;
+    optionsEl.replaceChildren(rows);
     pickerScrollTop = 0;
     optionsEl.style.transform = '';
     positionPickerForRenderedRows();

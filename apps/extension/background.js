@@ -428,43 +428,33 @@ async function injectUserActionNotification(
       host.style.cssText =
         'position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
       const shadow = host.attachShadow({ mode: 'closed' });
-      const escaped = String(displayMessage).replace(
-        /[&<>"']/g,
-        (char) =>
-          ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-          })[char],
-      );
-      shadow.innerHTML = `
-        <style>
-          .bubble {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) scale(0.92);
-            z-index: 2147483647;
-            min-width: ${minWidth};
-            max-width: ${maxWidth};
-            background: ${background};
-            color: ${color};
-            border: ${border};
-            border-radius: 2px;
-            box-shadow: ${boxShadow};
-            font: 900 11px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            letter-spacing: 0.08em;
-            padding: 9px 12px;
-            pointer-events: none;
-            text-align: center;
-            text-transform: uppercase;
-            opacity: 1;
-          }
-        </style>
-        <div class="bubble">${escaped}</div>
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.92);
+        z-index: 2147483647;
+        border-radius: 2px;
+        font: 900 11px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        letter-spacing: 0.08em;
+        padding: 9px 12px;
+        pointer-events: none;
+        text-align: center;
+        text-transform: uppercase;
+        opacity: 1;
       `;
+      Object.assign(bubble.style, {
+        minWidth,
+        maxWidth,
+        background,
+        color,
+        border,
+        boxShadow,
+      });
+      bubble.textContent = displayMessage;
+      shadow.append(bubble);
       document.documentElement.appendChild(host);
       setTimeout(() => host.remove(), durationMs);
     },

@@ -46,6 +46,12 @@ const extensionProductionExcludes = new Set([
   'background-test-actions.js',
   'background-test-control.js',
 ]);
+const extensionCoreExcludes = [
+  // The shared entry point re-exports these desktop modules.
+  'index.js',
+  'time-chart.js',
+  'virtual-scroller.js',
+];
 const localizationSourceExcludes = new Set([
   ...extensionProductionExcludes,
   'test-helper.html',
@@ -756,7 +762,10 @@ function stageTarget(name, outDir = targets[name].defaultOutDir) {
     ],
   });
   copyStagedSourceTree(sharedCoreDir, path.join(outDir, 'core'), {
-    excludedBasenames: ['package.json'],
+    excludedBasenames: [
+      'package.json',
+      ...(name === 'extension' ? extensionCoreExcludes : []),
+    ],
   });
   rewriteCoreImports(outDir, target);
   return outDir;

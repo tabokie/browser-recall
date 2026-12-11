@@ -1,8 +1,13 @@
 // Presentation shared by the connector popup and the product website demo.
-import { escapeHtml } from './utils.js';
-
-export function listChipHtml(list) {
-  return `<span class="list-chip${list.containsPage ? ' selected' : ''}" role="button" tabindex="0" data-list-id="${escapeHtml(list.slug)}">${escapeHtml(list.name)}</span>`;
+export function createListChip(doc, list) {
+  const chip = doc.createElement('span');
+  chip.className = 'list-chip';
+  chip.classList.toggle('selected', list.containsPage);
+  chip.setAttribute('role', 'button');
+  chip.tabIndex = 0;
+  chip.dataset.listId = list.slug;
+  chip.textContent = list.name;
+  return chip;
 }
 
 export function layoutListChips(lists, frozenOrder = null) {

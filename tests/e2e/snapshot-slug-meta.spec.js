@@ -969,19 +969,18 @@ test.describe('Snapshot slug meta tag', () => {
       .poll(() =>
         helper.evaluate(() => {
           const popup = chrome.extension.getViews({ type: 'popup' })[0];
+          const dashboard = popup?.document.getElementById('dashboardContent');
+          const diagnostic = popup?.document.getElementById(
+            'pageDiagnosticSection',
+          );
+          if (!dashboard || !diagnostic) return null;
           return {
-            title: popup?.document.getElementById('pageTitle')?.textContent,
-            url: popup?.document.getElementById('pageUrl')?.textContent,
-            dashboardVisible: popup
-              ? popup.getComputedStyle(
-                  popup.document.getElementById('dashboardContent'),
-                ).display !== 'none'
-              : false,
-            diagnosticVisible: popup
-              ? popup.getComputedStyle(
-                  popup.document.getElementById('pageDiagnosticSection'),
-                ).display !== 'none'
-              : false,
+            title: popup.document.getElementById('pageTitle')?.textContent,
+            url: popup.document.getElementById('pageUrl')?.textContent,
+            dashboardVisible:
+              popup.getComputedStyle(dashboard).display !== 'none',
+            diagnosticVisible:
+              popup.getComputedStyle(diagnostic).display !== 'none',
           };
         }),
       )

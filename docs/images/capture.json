@@ -16,7 +16,7 @@
     "packages/core/fonts/nunito.woff2": "f85212b2392aff6c178df5c0c6176fe341785ba641e6ec4ab0c80fb10dc38e0c",
     "packages/core/highlight-format.js": "710f2313423198b50df60be5105e6783f158ea760720ebdfd44dc05a58f9505f",
     "packages/core/highlight-lifecycle.js": "98410c09099cb0e01856c797ee381b84bcac10f5f428c9cf6811a6ac97112f58",
-    "packages/core/i18n.js": "e39bd42295c85a164e7e00f57f58bc18641292500110f6da8aade51f24ba0ece",
+    "packages/core/i18n.js": "cd514657597eb595443b75e808e16b5035b6f17adaadf7c12ba01dd07ec38390",
     "packages/core/index.js": "ec9f8dabd019b0c6343e8fb68a599d7b16fbcdc8698e5125e6bef876f6962e18",
     "packages/core/locales/ar/messages.json": "404d2a2bdf482fff287d60ec1f3e7964ccabdde975873719dad6b1eb9d2c232f",
     "packages/core/locales/de/messages.json": "68a03fba711e1d156ce5b9961a83496373684fe9fb70957811ed11e2f6766972",
@@ -49,7 +49,7 @@
     "packages/core/virtual-scroller.js": "4498103f7f7b18fa6d5a4b246a701c026811fb65cea085e98cdd410a6efde216",
     "packages/demo/collection.js": "4ac71448daff4e363f1eff9ae66a68e83f8cfd6ffea8919fb6a50e1a2de46744",
     "apps/extension/utils.js": "eea5cc2425981454fde629445ca28c0f4eb3aa42f9b39a4f9de9ce4ba17e4ad0",
-    "scripts/stage-app-assets.mjs": "16b65e9823f8702b4a813d0d850e182d31195a7ba75d5402ba240fa640fc5995",
+    "scripts/stage-app-assets.mjs": "daa83e70f4ec488d4d3770f1d35542ba8a87693d4e92b7e6d6c5313cbb6b998f",
     "scripts/lib/documentation-seed.mjs": "c61224094c86f4d59913a8466bdc7a9dbf4e4803b5cef670014c0c2548041a4b",
     "scripts/lib/documentation-image-spec.mjs": "7a1de6de100b7db96fc50434547b940db2fe4d2cf0421dc3f3b9e69d935735c4",
     "scripts/lib/documentation-window.swift": "7e4743c88685bc961cfb438cfe611372cb52760381b004e0bfcdfce50f7640a0",
@@ -86,7 +86,7 @@
     "apps/desktop/ui/fonts/nunito.woff2": "f85212b2392aff6c178df5c0c6176fe341785ba641e6ec4ab0c80fb10dc38e0c",
     "apps/desktop/ui/highlight-format.js": "9e5be7cc41e99dbfa9f5262aebacfe77da0cbca58416e6e53536cb01abd6f00d",
     "apps/desktop/ui/index.html": "0d8e291c51c2d528d096c4c46246c9add97dee5f44e32dec331c3c2188801886",
-    "apps/desktop/ui/index.js": "2621173b72cd3ea6880248f845c92adae07d5b8aa1494a9df577c86a63f52c53",
+    "apps/desktop/ui/index.js": "eca67f78e73288a1dae4b49b4f5c2ce73ada51f8f3f86570a2872de8100206b7",
     "apps/desktop/ui/logger.js": "73939f96285999acfd96bf693d081955a6be4cb6929f17b2aeea59774b632f8c",
     "apps/desktop/ui/search-runtime.d.ts": "4c41e73480a780bc85d7e8f8279c87ba00e8b0753a52ca82375aca32baa1d797",
     "apps/desktop/ui/search-runtime.js": "68b8a6cd99b5b64628df2c8f86224a80a5eca025dd3c77cdab1e315f409dadf7",
@@ -157,29 +157,29 @@
   },
   "screenshots": {
     "timeline.png": {
-      "sha256": "19e8b6df1ddc3e970b12fad27c43507f8be06e1b6581425b8188d7115228e143",
+      "sha256": "464441ea6cab6f0784a1957814cd92d79f73d9e2887b860676c043841f7c69fb",
       "width": 2080,
       "height": 1400
     },
     "book.png": {
-      "sha256": "f5bc9b21dba62daefd3ca2b74816669390d5aa8be4256ef394db5a66f0d2a06e",
+      "sha256": "599e08714f3b55d280ab0bab90f81af2c594f6c92d4677c089444baa2fa347fb",
       "width": 2080,
       "height": 1400
     },
     "timeline-mono.png": {
-      "sha256": "a7f6878aa683d6391e572b4f6b22b01cd4d5baf68d7279a447f6ec5e8fd5fc31",
+      "sha256": "74782c5542209893d01a9e57d0c300d139bc07fe79cea2266805a4e4f929a8ac",
       "width": 2080,
       "height": 1400
     },
     "timeline-styles.png": {
-      "sha256": "6f8600e4de796bdd7b2d9cc34e2f51d27883f51533a4485977299a0d55e8dba7",
+      "sha256": "c0d9b8b37bcb58b6a10a2bbc5673c3c235813cac625b8f3ffe26c434266c902f",
       "width": 2080,
       "height": 1400,
       "composition": {
         "sources": ["timeline.png", "timeline-mono.png"],
         "sourceSha256": [
-          "19e8b6df1ddc3e970b12fad27c43507f8be06e1b6581425b8188d7115228e143",
-          "a7f6878aa683d6391e572b4f6b22b01cd4d5baf68d7279a447f6ec5e8fd5fc31"
+          "464441ea6cab6f0784a1957814cd92d79f73d9e2887b860676c043841f7c69fb",
+          "74782c5542209893d01a9e57d0c300d139bc07fe79cea2266805a4e4f929a8ac"
         ],
         "split": { "top": 0.62, "bottom": 0.38 }
       }

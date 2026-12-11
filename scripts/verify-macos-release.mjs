@@ -7,6 +7,7 @@ import {
   readlinkSync,
   rmSync,
   rmdirSync,
+  statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,7 +35,7 @@ const archive = path.resolve(packageBase + '.app.tar.gz');
 const work = mkdtempSync(path.join(tmpdir(), 'browser-recall-verify-macos-'));
 const extracted = path.join(work, 'update');
 const mountedAt = path.join(work, 'disk-image');
-let mounted = false;
+let attachAttempted = false;
 let verificationError;
 try {
   if (requireNotarization) {
@@ -50,6 +51,7 @@ try {
     run('/usr/bin/xcrun', ['stapler', 'validate', updateApp]);
 
   mkdirSync(mountedAt);
+  attachAttempted = true;
   run('/usr/bin/hdiutil', [
     'attach',
     '-readonly',
@@ -59,7 +61,6 @@ try {
     mountedAt,
     diskImage,
   ]);
-  mounted = true;
   const diskImageApp = path.join(mountedAt, 'Browser Recall.app');
   verifyMacosAppBundle(diskImageApp);
   if (requireNotarization)
@@ -79,15 +80,17 @@ try {
     }
   };
 
-  if (mounted) {
+  let keepMountPoint = attachAttempted;
+  if (attachAttempted) {
     clean(() => {
-      run('/usr/bin/hdiutil', ['detach', mountedAt]);
-      mounted = false;
+      // A failed attach can leave the image mounted. Check the device before cleanup.
+      if (statSync(mountedAt).dev !== statSync(work).dev)
+        run('/usr/bin/hdiutil', ['detach', mountedAt]);
+      keepMountPoint = false;
     });
   }
   clean(() => rmSync(extracted, { recursive: true, force: true }));
-  if (!mounted) {
-    // Keep removal non-recursive in case attach failed after mounting the disk.
+  if (!keepMountPoint) {
     if (existsSync(mountedAt)) clean(() => rmdirSync(mountedAt));
     clean(() => rmdirSync(work));
   }

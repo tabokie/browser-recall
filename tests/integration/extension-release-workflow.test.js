@@ -171,6 +171,12 @@ test.skipIf(process.platform === 'win32')(
         expect(
           existsSync(path.join(extracted, 'background-test-control.js')),
         ).toBe(false);
+        for (const desktopModule of ['time-chart.js', 'virtual-scroller.js']) {
+          expect(existsSync(path.join(extracted, desktopModule))).toBe(false);
+          expect(existsSync(path.join(extracted, 'core', desktopModule))).toBe(
+            false,
+          );
+        }
         const manifest = JSON.parse(
           readFileSync(path.join(extracted, 'manifest.json')),
         );

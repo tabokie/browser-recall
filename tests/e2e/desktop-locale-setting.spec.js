@@ -284,6 +284,16 @@ test('desktop locale choices persist across real daemon checkpoints and reloads'
 
       await page.locator('#settingsBtn').click();
       await expect(page.locator('#settingsTitle')).toHaveText('设置');
+      const historyImportHelp = page.locator(
+        '[data-i18n-html="desktopHistoryImportHelpHtml"]',
+      );
+      await expect(historyImportHelp).toContainText('导入浏览器历史记录');
+      await expect(historyImportHelp.locator('code')).toHaveText([
+        'url',
+        'title',
+        'lastVisitTime',
+        'visitTimes',
+      ]);
       await expect(page.locator('#localeSelect')).toHaveValue('system');
       expect(
         await page.locator('#localeSelect option').evaluateAll((options) =>

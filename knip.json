@@ -36,7 +36,7 @@
         "savepage/shadowloader.js"
       ],
       "project": ["**/*.{js,d.ts}"],
-      "ignore": ["search-runtime.d.ts", "virtual-scroller.js"]
+      "ignore": ["search-runtime.d.ts"]
     },
     "packages/core": {
       "project": ["**/*.{js,d.ts}"],

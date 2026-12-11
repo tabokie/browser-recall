@@ -68,8 +68,8 @@ Paths below are relative to `apps/extension/`.
 | `popup.js`, `popup.html`, `popup-note-session.js`                         | Dashboard, sizing, list edits, note drafts                                                 |
 | `popup-mutations.js`                                                      | Page relevance for prepared popup data and open dashboards                                 |
 | `popup-startup.js`                                                        | Chrome document load timing for the first popup layout                                     |
-| `popup-list-elements.js`                                                  | List chip ordering and markup for the popup and website demo                               |
-| `popup-snapshot-elements.js`                                              | Snapshot-row markup shared with website demos                                              |
+| `popup-list-elements.js`                                                  | List chip ordering and elements for the popup and website demo                             |
+| `popup-snapshot-elements.js`                                              | Snapshot row elements for the popup and website demo                                       |
 | `extension-surface.js`, `extension-surface.css`, `extension-ui-tokens.js` | Isolated editors, highlights, overlays, shared persistent error renderer                   |
 | `connector/ws-client.js`                                                  | Sessions, requests, daemon change notifications, queue draining                            |
 | `connector/state.js`, `connector/pairing.js`                              | Connection diagnostics and authentication                                                  |
@@ -119,8 +119,8 @@ Paths below are relative to `packages/core/`.
 | `markdown-extractor.js`, `snapshot-html.js`         | Snapshot text and HTML preparation                          |
 | `bounded-response.js`, `snapshot-capture-budget.js` | Resource and transport byte limits                          |
 | `search-runtime.js`, `attention-utils.js`           | Search and attention calculations                           |
-| `virtual-scroller.js`, `time-chart.js`              | Virtual rows, scroll retention, time filtering              |
-| `i18n.js`, `locales/`                               | Locale registry, catalogs, runtime                          |
+| `virtual-scroller.js`, `time-chart.js`              | Desktop virtual rows, scroll retention, time filtering      |
+| `i18n.js`, `locales/`                               | Locale registry, catalogs, text and attribute localization  |
 | `utils.js`, `entity-types.js`                       | Shared utilities and entity identifiers                     |
 
 ## Builds and scripts

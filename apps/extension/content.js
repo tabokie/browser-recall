@@ -523,9 +523,8 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
     host.style.cssText =
       'position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
     const shadow = host.attachShadow({ mode: 'closed' });
-    const escapedMessage = extensionSurface.escapeHtml(message);
-    shadow.innerHTML = `
-    <style>
+    const style = document.createElement('style');
+    const css = `
       ${extensionSurface.shadowCss}
       .bubble {
         position: fixed;
@@ -557,9 +556,12 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
         ${fadeHold}%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
         100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
       }
-    </style>
-    <div class="bubble">${escapedMessage}</div>
-  `;
+    `;
+    style.textContent = css;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = message;
+    shadow.append(style, bubble);
     document.documentElement.appendChild(host);
     setTimeout(() => host.remove(), duration * 1000 + 100);
   }
@@ -571,8 +573,8 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
     const host = document.createElement('div');
     transientUiHosts.add(host);
     const shadow = host.attachShadow({ mode: 'closed' });
-    shadow.innerHTML = `
-    <style>
+    const style = document.createElement('style');
+    const css = `
       ${extensionSurface.shadowCss}
       .bubble {
         position: fixed;
@@ -612,9 +614,14 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
         border-radius: 50%;
         animation: spin 0.7s linear infinite;
       }
-    </style>
-    <div class="bubble"><span class="spinner"></span>${extensionSurface.escapeHtml(tr('extensionCapturing', 'Capturing...'))}</div>
-  `;
+    `;
+    style.textContent = css;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner';
+    bubble.append(spinner, tr('extensionCapturing', 'Capturing...'));
+    shadow.append(style, bubble);
     document.documentElement.appendChild(host);
     _captureSpinnerHost = host;
   }
@@ -726,8 +733,8 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
 
     const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const panelScrollTop = shadow.querySelector('.panel')?.scrollTop || 0;
-    shadow.innerHTML = `
-    <style>
+    const style = document.createElement('style');
+    const css = `
       ${extensionSurface.shadowCss}
       ${extensionSurface.highlightEntryCss}
       .panel { --br-highlight-side-padding: 12px; width: 300px; max-height: 400px; overflow-y: auto; scrollbar-width: none; background: var(--br-bg-base); border: var(--br-floating-border); border-radius: 2px; color: var(--br-text-primary); font-family: var(--br-font-body); font-size: 12px; line-height: 1.45; }
@@ -736,28 +743,43 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
       .close-btn { width: 22px; height: 22px; background: none; border: none; border-radius: 2px; cursor: pointer; color: var(--br-text-muted); font-size: 16px; line-height: 1; padding: 0; }
       .close-btn:hover { background: var(--br-bg-surface-active); color: var(--br-text-primary); }
       .hint { padding: 8px 12px; border-top: 1px solid var(--br-border-section); font-size: 11px; color: var(--br-text-muted); line-height: 1.4; }
-    </style>
-    <div class="panel">
-      <div class="panel-header">
-        <span>${extensionSurface.escapeHtml(tr('extensionHighlightsCount', `Highlights (${excerptNotes.length})`, [excerptNotes.length]))}</span>
-        <button class="close-btn" title="${extensionSurface.escapeHtml(tr('commonClose', 'Close'))}">&times;</button>
-      </div>
-      ${excerptNotes
-        .map((note) =>
-          extensionSurface.highlightEntryHtml(note, {
-            deleteTitle: tr('extensionDeleteHighlight', 'Delete highlight'),
-            editTitle: tr('extensionEditNote', 'Edit note'),
-          }),
-        )
-        .join('')}
-      ${hint ? `<div class="hint">${extensionSurface.escapeHtml(hint)}</div>` : ''}
-    </div>
-  `;
+    `;
+    style.textContent = css;
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    const header = document.createElement('div');
+    header.className = 'panel-header';
+    const countLabel = document.createElement('span');
+    countLabel.textContent = tr(
+      'extensionHighlightsCount',
+      `Highlights (${excerptNotes.length})`,
+      [excerptNotes.length],
+    );
+    const closeButton = document.createElement('button');
+    closeButton.className = 'close-btn';
+    closeButton.title = tr('commonClose', 'Close');
+    closeButton.textContent = '×';
+    header.append(countLabel, closeButton);
+    panel.append(header);
+    const titles = {
+      deleteTitle: tr('extensionDeleteHighlight', 'Delete highlight'),
+      editTitle: tr('extensionEditNote', 'Edit note'),
+    };
+    for (const note of excerptNotes) {
+      panel.append(
+        extensionSurface.createHighlightEntry(document, note, titles),
+      );
+    }
+    if (hint) {
+      const message = document.createElement('div');
+      message.className = 'hint';
+      message.textContent = hint;
+      panel.append(message);
+    }
+    shadow.replaceChildren(style, panel);
+    panel.scrollTop = panelScrollTop;
 
-    const panel = shadow.querySelector('.panel');
-    if (panel) panel.scrollTop = panelScrollTop;
-
-    shadow.querySelector('.close-btn').addEventListener('click', async () => {
+    closeButton.addEventListener('click', async () => {
       if (!(await extensionSurface.saveHighlightNoteEditors(shadow))) return;
       _panelDismissed = true;
       teardownPanel();
@@ -799,7 +821,7 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
           if (noteIndex >= 0) notes.splice(noteIndex, 1);
           item.remove();
           const remaining = shadow.querySelectorAll('.highlight-item').length;
-          shadow.querySelector('.panel-header span').textContent = tr(
+          countLabel.textContent = tr(
             'extensionHighlightsCount',
             `Highlights (${remaining})`,
             [remaining],
@@ -855,7 +877,6 @@ function initContentScript({ recordingEligible, recordingDocumentToken }) {
     let isDragging = false,
       dragX = 0,
       dragY = 0;
-    const header = shadow.querySelector('.panel-header');
     header.addEventListener('mousedown', (e) => {
       isDragging = true;
       dragX = e.clientX - host.getBoundingClientRect().left;

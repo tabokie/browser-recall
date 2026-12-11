@@ -427,7 +427,7 @@ describe('extension staged assets', () => {
     );
     expect(extensionSurfaceSource).toContain('--br-bg-base: #f7f4ea');
     expect(extensionSurfaceSource).toContain('--br-text-primary: #171713');
-    expect(extensionSurfaceSource).toContain('highlightEntryHtml');
+    expect(extensionSurfaceSource).toContain('createHighlightEntry');
     expect(extensionSurfaceSource).toContain('openHighlightNoteEditor');
     expect(extensionSurfaceSource).toContain(
       'function createHighlightEditOverlay',

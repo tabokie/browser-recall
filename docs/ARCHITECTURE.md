@@ -454,6 +454,8 @@ types, allowed values, and defaults. Startup and reset initialize complete setti
 Partial or invalid existing settings require migration. Failed UI writes reload
 authoritative settings. Shared locale catalogs generate desktop choices and
 extension translations; builds validate keys, placeholders, HTML, and fixed names.
+Shared localization sets text and attributes. The desktop app applies formatted
+translations to elements marked `data-i18n-html` during locale initialization.
 
 The Mac App Store build starts with an empty list tree. Creating the first list
 initializes its manifests.
@@ -472,6 +474,7 @@ and checksums. Release requires a successful manual continuous integration (CI)
 run for the dispatch commit and an unused version before using production credentials.
 CI exercises installation, updates, and browser behavior with disposable
 credentials. Both workflows use the same macOS package verifier.
+Extension packages omit the desktop time chart and virtual scroller.
 
 Native packaging and update checks run separately from browser simulations.
 macOS tray automation requires a disposable account; verified no-tray documentation

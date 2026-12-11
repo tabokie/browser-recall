@@ -4,7 +4,7 @@ import {
   renderTimeChartInto,
   bindChartBarClick,
   applyDateFilter,
-} from '../../apps/extension/time-chart.js';
+} from '../../packages/core/time-chart.js';
 
 // Helper: create chart DOM structure matching the shared history chart UI.
 function createChartDOM() {

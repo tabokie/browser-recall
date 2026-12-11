@@ -232,16 +232,7 @@ function applyLocalizedAttribute(root, selector, attrName, targetAttr) {
   });
 }
 
-function applyLocalizedHtml(root) {
-  root.querySelectorAll('[data-i18n-html]').forEach((element) => {
-    const key = element.getAttribute('data-i18n-html');
-    const fallback = element.innerHTML || '';
-    element.innerHTML = tr(key, fallback.trim());
-  });
-}
-
 export function localizeDocument(root = document) {
-  applyLocalizedHtml(root);
   applyLocalizedAttribute(root, '[data-i18n]', 'data-i18n');
   applyLocalizedAttribute(
     root,

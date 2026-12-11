@@ -141,6 +141,9 @@ async function initializeDesktopLocalization({
   const effectiveLocale =
     selectedOverride !== 'system' ? selectedOverride : desktopSystemLocale;
   await initializeCatalogI18n({ locale: effectiveLocale });
+  for (const element of document.querySelectorAll('[data-i18n-html]')) {
+    element.innerHTML = tr(element.dataset.i18nHtml, element.innerHTML.trim());
+  }
   localizeDocument();
   desktopUpdatesUi.render();
   const select = document.getElementById('localeSelect');

@@ -1,0 +1,4 @@
+- Go ahead
+- What is going on? Why is there still a lot of staging changes in the repo?
+- Fix them
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

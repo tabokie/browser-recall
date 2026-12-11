@@ -174,20 +174,33 @@
     }
   `;
 
-  const HIGHLIGHT_ICON_EDIT =
-    '<svg data-icon="edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 1.5l3 3L5 14H2v-3z"/></svg>';
-  // A 14-unit viewBox needs a 1.3125-unit stroke to match the 16-unit checkmark.
-  const HIGHLIGHT_ICON_DELETE =
-    '<svg data-icon="trash" viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1.3125" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.75h11M6 4.75V3h4v1.75M4 4.75l.75 8.5h6.5l.75-8.5"/></svg>';
-  const HIGHLIGHT_ICON_CONFIRM =
-    '<svg data-icon="checkmark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M2.5 8.5l3.2 3.2L13.5 4"/></svg>';
+  const HIGHLIGHT_ICON_PATHS = {
+    edit: 'M11.5 1.5l3 3L5 14H2v-3z',
+    trash: 'M2.5 4.75h11M6 4.75V3h4v1.75M4 4.75l.75 8.5h6.5l.75-8.5',
+    checkmark: 'M2.5 8.5l3.2 3.2L13.5 4',
+  };
 
-  function escapeHtml(value) {
-    return String(value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function createHighlightIcon(doc, icon) {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(namespace, 'svg');
+    svg.dataset.icon = icon;
+    svg.setAttribute('viewBox', icon === 'trash' ? '1 1 14 14' : '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    // Match the apparent stroke of the 16-unit icons within the trash icon's 14-unit viewBox.
+    svg.setAttribute('stroke-width', icon === 'trash' ? '1.3125' : '1.5');
+    svg.setAttribute(
+      'stroke-linecap',
+      icon === 'checkmark' ? 'square' : 'round',
+    );
+    svg.setAttribute(
+      'stroke-linejoin',
+      icon === 'checkmark' ? 'miter' : 'round',
+    );
+    const path = doc.createElementNS(namespace, 'path');
+    path.setAttribute('d', HIGHLIGHT_ICON_PATHS[icon]);
+    svg.append(path);
+    return svg;
   }
 
   function formatHighlightExcerpt(excerpt) {
@@ -205,28 +218,56 @@
     return excerpt;
   }
 
-  function highlightEntryHtml(
+  function renderHighlightNote(row, value) {
+    if (!value) {
+      row.replaceChildren();
+      return;
+    }
+    const text = row.ownerDocument.createElement('span');
+    text.className = 'highlight-note-text';
+    text.textContent = value;
+    row.replaceChildren(text);
+  }
+
+  function createHighlightEntry(
+    doc,
     note,
     { deleteTitle = '', editTitle = '', deleteWhileEditing = false } = {},
   ) {
-    const quoteLines = formatHighlightExcerpt(note.excerpt)
-      .split('\n')
-      .map(
-        (line) =>
-          `<div class="highlight-quote-line"><span class="highlight-excerpt">${escapeHtml(line)}</span></div>`,
-      )
-      .join('');
-    const noteDisplay = note.note
-      ? `<span class="highlight-note-text">${escapeHtml(note.note)}</span>`
-      : '';
-    return `<div class="highlight-item${deleteWhileEditing ? ' delete-while-editing' : ''}" data-note-slug="${escapeHtml(note.slug)}">
-      <div class="highlight-quote-row note-display-row">
-        <div class="highlight-quote">${quoteLines}</div>
-        <button class="note-action-btn delete" title="${escapeHtml(deleteTitle)}">${HIGHLIGHT_ICON_DELETE}</button>
-      </div>
-      <div class="highlight-note-row note-display-row">${noteDisplay}</div>
-      <button class="note-action-btn highlight-edit-action edit" title="${escapeHtml(editTitle)}">${HIGHLIGHT_ICON_EDIT}</button>
-    </div>`;
+    const item = doc.createElement('div');
+    item.className = 'highlight-item';
+    item.classList.toggle('delete-while-editing', deleteWhileEditing);
+    item.dataset.noteSlug = note.slug;
+
+    const quoteRow = doc.createElement('div');
+    quoteRow.className = 'highlight-quote-row note-display-row';
+    const quote = doc.createElement('div');
+    quote.className = 'highlight-quote';
+    for (const line of formatHighlightExcerpt(note.excerpt).split('\n')) {
+      const quoteLine = doc.createElement('div');
+      quoteLine.className = 'highlight-quote-line';
+      const excerpt = doc.createElement('span');
+      excerpt.className = 'highlight-excerpt';
+      excerpt.textContent = line;
+      quoteLine.append(excerpt);
+      quote.append(quoteLine);
+    }
+    const remove = doc.createElement('button');
+    remove.className = 'note-action-btn delete';
+    remove.title = deleteTitle;
+    remove.append(createHighlightIcon(doc, 'trash'));
+    quoteRow.append(quote, remove);
+
+    const noteRow = doc.createElement('div');
+    noteRow.className = 'highlight-note-row note-display-row';
+    renderHighlightNote(noteRow, note.note);
+
+    const edit = doc.createElement('button');
+    edit.className = 'note-action-btn highlight-edit-action edit';
+    edit.title = editTitle;
+    edit.append(createHighlightIcon(doc, 'edit'));
+    item.append(quoteRow, noteRow, edit);
+    return item;
   }
 
   function installHighlightEntryStyles(doc = document) {
@@ -313,12 +354,19 @@
       note.excerpt,
     );
 
-    row.innerHTML = `<span class="highlight-note-editor" contenteditable="plaintext-only" role="textbox" aria-multiline="true" data-placeholder="${escapeHtml(placeholder || '')}">${escapeHtml(note.note || '')}</span>`;
-    const editor = row.querySelector('.highlight-note-editor');
+    const doc = row.ownerDocument;
+    const editor = doc.createElement('span');
+    editor.className = 'highlight-note-editor';
+    editor.contentEditable = 'plaintext-only';
+    editor.setAttribute('role', 'textbox');
+    editor.setAttribute('aria-multiline', 'true');
+    editor.dataset.placeholder = placeholder || '';
+    editor.textContent = note.note || '';
+    row.replaceChildren(editor);
     action.classList.remove('edit');
     action.classList.add('confirm');
     action.title = confirmTitle || '';
-    action.innerHTML = HIGHLIGHT_ICON_CONFIRM;
+    action.replaceChildren(createHighlightIcon(doc, 'checkmark'));
 
     let saving = null;
     let finished = false;
@@ -330,13 +378,11 @@
       item.classList.remove('is-editing');
       restoreQuote();
       action.removeEventListener('click', saveCurrent);
-      row.innerHTML = displayNote
-        ? `<span class="highlight-note-text">${escapeHtml(displayNote)}</span>`
-        : '';
+      renderHighlightNote(row, displayNote);
       action.classList.remove('confirm');
       action.classList.add('edit');
       action.title = editTitle || '';
-      action.innerHTML = HIGHLIGHT_ICON_EDIT;
+      action.replaceChildren(createHighlightIcon(doc, 'edit'));
       action.disabled = false;
       if (deleteAction) deleteAction.disabled = false;
     };
@@ -444,8 +490,8 @@
     // closed, and stop its input events below so an archived or live page
     // cannot inspect the editor or react to its save/delete interactions.
     const shadow = host.attachShadow({ mode: 'closed' });
-    shadow.innerHTML = `
-      <style>
+    const style = doc.createElement('style');
+    const css = `
         ${SHADOW_CSS}
         ${HIGHLIGHT_ENTRY_CSS}
         .overlay {
@@ -463,11 +509,13 @@
           --br-highlight-side-padding: 0px;
           border-top: 0;
         }
-      </style>
-      <div class="overlay">
-        ${highlightEntryHtml(note, { deleteTitle, editTitle })}
-      </div>
     `;
+    style.textContent = css;
+    const overlay = doc.createElement('div');
+    overlay.className = 'overlay';
+    const item = createHighlightEntry(doc, note, { deleteTitle, editTitle });
+    overlay.append(item);
+    shadow.append(style, overlay);
     doc.body.appendChild(host);
 
     for (const eventName of [
@@ -491,7 +539,6 @@
       host.remove();
       noteOverlays.delete(doc);
     };
-    const item = shadow.querySelector('.highlight-item');
     const controller = openHighlightNoteEditor({
       item,
       note,
@@ -562,10 +609,9 @@
     createHighlightEditOverlay,
     closeHighlightEditOverlay,
     saveHighlightNoteEditors,
-    escapeHtml,
     formatHighlightExcerpt,
     highlightEntryCss: HIGHLIGHT_ENTRY_CSS,
-    highlightEntryHtml,
+    createHighlightEntry,
     highlightExcerptParts,
     installHighlightEntryStyles,
     openHighlightNoteEditor,

@@ -42,7 +42,7 @@ async function renderShortcuts() {
     commands.map((command) => [command.name, command]),
   );
   const ordered = SHORTCUT_ORDER.map((name) => byName[name]).filter(Boolean);
-  shortcutsList.innerHTML = '';
+  shortcutsList.replaceChildren();
   for (const command of ordered) {
     const row = document.createElement('div');
     row.className = 'shortcut-row';

@@ -1,19 +1,19 @@
 {
   "inputs": {
-    "docs/images/browser-popup-window.png": "e6e1ebf352ac9c7411661ee79c47309ed1649ae23c6b365e3930c292d4c80cbb",
-    "docs/images/browser-note-window.png": "43c3cec2b83f7cb55ba0e84e55775b2ba0a925e56ed61e6abb8fe34a79030fae",
+    "docs/images/browser-popup-window.png": "023ca8ca6f03f3147544d8cac2bcf5c6349439258ed602e17369bc12a6e89bfe",
+    "docs/images/browser-note-window.png": "36fc42ea4063884f81bc371e73d344b865d1a49a5b2272e317b2ee85742e927d",
     "scripts/export-chrome-web-store-screenshots.mjs": "60033dba68024906d765601b319378e097171ebbc9d49ea704cf694e8709b1f6",
     "scripts/lib/store-screenshot.swift": "ed682f41a76d8d874a938c01c035a78e84db6c339c82f6034158310be4413ee5",
     "scripts/lib/store-screenshots.mjs": "1d9d69a289cd9c25e3964d09bbd917d80bdf841efa7838ae5cec65a04827fec1"
   },
   "screenshots": {
     "browser-popup-window.png": {
-      "sha256": "e4e0cbc802ada96421bc46cedb28a2a0f98c28402d789e7d08c98ea8c573dffd",
+      "sha256": "f4f1b87ff8f3bce7d433de8afa950a453bb92801668d6c01231f3675124b751a",
       "width": 1280,
       "height": 800
     },
     "browser-note-window.png": {
-      "sha256": "08ab39714e12b7e2d90ad91fba5d6b8c237be47b8aaee7c20070f378cb41f083",
+      "sha256": "cfd7805794f3e077fa5f9311199dd26e3ab5ee303fce64cdfa619fd7034b68a1",
       "width": 1280,
       "height": 800
     }

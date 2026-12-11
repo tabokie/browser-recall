@@ -18,7 +18,8 @@ host.style.cssText = 'position:absolute;z-index:1';
 host.setAttribute('role', 'group');
 host.setAttribute('aria-label', 'Saved highlight and note');
 const shadow = host.attachShadow({ mode: 'open' });
-shadow.innerHTML = `<style>
+const style = document.createElement('style');
+style.textContent = `
   ${surface.shadowCss}
   ${surface.highlightEntryCss}
   .overlay {
@@ -27,7 +28,17 @@ shadow.innerHTML = `<style>
     font-size: 12px; line-height: 1.45; padding: 0 8px;
   }
   .highlight-item { --br-highlight-side-padding: 0px; border-top: 0; }
-</style><div class="overlay">${surface.highlightEntryHtml(sampleNote, { deleteWhileEditing: true, deleteTitle: 'Delete highlight', editTitle: 'Edit note' })}</div>`;
+`;
+const overlay = document.createElement('div');
+overlay.className = 'overlay';
+overlay.append(
+  surface.createHighlightEntry(document, sampleNote, {
+    deleteWhileEditing: true,
+    deleteTitle: 'Delete highlight',
+    editTitle: 'Edit note',
+  }),
+);
+shadow.append(style, overlay);
 for (const button of shadow.querySelectorAll('button')) button.disabled = true;
 document.body.appendChild(host);
 

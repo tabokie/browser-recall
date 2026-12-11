@@ -6631,6 +6631,7 @@ test.describe('Popup list chip behavior', () => {
     localServer,
   }) => {
     const now = Date.now();
+    const alphaListId = 'keyboard-alpha&amp;';
     localServer.addPage('/popup-list-keyboard-menu', {
       title: 'Popup List Keyboard Menu',
       body: '<main>Popup list keyboard menu page</main>',
@@ -6645,15 +6646,15 @@ test.describe('Popup list chip behavior', () => {
         data: listOrderFixture({
           deviceTimestamp: now,
           tree: [
-            { id: 'list:keyboard-alpha', children: [] },
+            { id: `list:${alphaListId}`, children: [] },
             { id: 'list:keyboard-beta', children: [] },
           ],
         }),
       },
       {
-        path: 'views/lists/keyboard-alpha.json',
+        path: `views/lists/${alphaListId}.json`,
         data: listEntityFixture({
-          slug: 'keyboard-alpha',
+          slug: alphaListId,
           name: 'Keyboard Alpha',
           owner: 'test-device',
           deviceTimestamp: now,
@@ -6686,7 +6687,7 @@ test.describe('Popup list chip behavior', () => {
         data: listNameToIdFixture({
           deviceTimestamp: now,
           paths: {
-            'test-device/Keyboard Alpha': 'keyboard-alpha',
+            'test-device/Keyboard Alpha': alphaListId,
             'test-device/Keyboard Beta': 'keyboard-beta',
           },
         }),
@@ -6714,6 +6715,9 @@ test.describe('Popup list chip behavior', () => {
     await expect(
       popup.locator('.list-picker-option').first(),
     ).not.toHaveAttribute('tabindex', '0');
+    await expect(
+      popup.getByRole('option', { name: 'Keyboard Alpha' }),
+    ).toHaveAttribute('data-list-id', alphaListId);
 
     const activeText = async () =>
       popup

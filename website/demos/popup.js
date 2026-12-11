@@ -1,17 +1,19 @@
 import { demoLists, featuredPage } from '../../packages/demo/collection.js';
-import { listChipHtml } from '../../apps/extension/popup-list-elements.js';
-import { snapshotRowHtml } from '../../apps/extension/popup-snapshot-elements.js';
+import { createListChip } from '../../apps/extension/popup-list-elements.js';
+import { createSnapshotRow } from '../../apps/extension/popup-snapshot-elements.js';
 import { sampleNote } from './sample-note.js';
 
 document.body.classList.add('popup-compact');
 const extensionSurface = globalThis.browserRecallExtensionSurface;
 extensionSurface.installHighlightEntryStyles(document);
 const highlightList = document.querySelector('#highlightList');
-highlightList.innerHTML = extensionSurface.highlightEntryHtml(sampleNote, {
-  deleteWhileEditing: true,
-  deleteTitle: 'Delete highlight',
-  editTitle: 'Edit note',
-});
+highlightList.replaceChildren(
+  extensionSurface.createHighlightEntry(document, sampleNote, {
+    deleteWhileEditing: true,
+    deleteTitle: 'Delete highlight',
+    editTitle: 'Edit note',
+  }),
+);
 for (const button of highlightList.querySelectorAll('button')) {
   button.disabled = true;
 }
@@ -22,7 +24,9 @@ const lists = demoLists.map(({ slug, name }) => ({
   containsPage: featuredPage.listSlugs.includes(slug),
 }));
 const container = document.querySelector('#listChips');
-container.innerHTML = lists.map(listChipHtml).join('');
+container.replaceChildren(
+  ...lists.map((list) => createListChip(document, list)),
+);
 let paused = false;
 let markupHidden = false;
 const markupButton = document.querySelector('#hideMarkupBtn');
@@ -49,8 +53,8 @@ document.querySelector('#captureBtn').addEventListener('click', () => {
     minute: '2-digit',
     timeZone: 'UTC',
   });
-  const template = document.createElement('template');
-  template.innerHTML = snapshotRowHtml(
+  const row = createSnapshotRow(
+    document,
     { timestamp, hasMd: true, hasHtml: true },
     {
       timeLabel,
@@ -58,7 +62,6 @@ document.querySelector('#captureBtn').addEventListener('click', () => {
       canOpen: false,
     },
   );
-  const row = template.content.firstElementChild;
   row.querySelector('.delete-btn').addEventListener('click', () => {
     row.remove();
     snapshotSection.classList.toggle('is-empty', !snapshotList.children.length);

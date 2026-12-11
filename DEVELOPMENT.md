@@ -197,6 +197,11 @@ request review and required CI checks. Store the private key's
 public key in `tauri.conf.json` must match. Keep a secure backup so existing
 installations can keep receiving updates.
 
+After configuring the updater key in `release-signing`, remove the legacy
+repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+if present. This keeps the production updater credentials behind the
+environment's approval rules.
+
 Store the macOS credentials in the same `release-signing` environment as secrets.
 `APPLE_CERTIFICATE` is the base64-encoded Developer ID Application `.p12` export,
 and `APPLE_CERTIFICATE_PASSWORD` is its export password. `APPLE_API_KEY` is the
