@@ -16,6 +16,16 @@ omit the Intel Mac job. For pull requests, `scripts/select-platform-checks.mjs`
 selects the two scenarios using changes since the merge base, including renamed
 and deleted paths. The measurements below reflect earlier scheduling policies.
 
+## Mac App Store validation
+
+On both Mac architectures, **Verify Mac App Store channel** builds the bundle
+and runs the Rust integration tests in `target/mac-app-store` with the same
+macOS 13.0 deployment target so Cargo can reuse compatible dependencies.
+This step disables Rust optimization and link-time optimization for the
+disposable build. It checks the signature, entitlements, privacy manifest,
+and channel behavior. Distribution builds retain the release profile in
+`Cargo.toml`.
+
 ## Hosted measurements
 
 | Measurement                                          | Source                                                                                                                        | Windows native | macOS native | Other jobs                             |

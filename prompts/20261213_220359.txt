@@ -1,0 +1,7 @@
+- The "Verify Mac App Store channel" step took a really long time to run in macos x86 job. The optimized release build took 10m alone. Can we improve the compile time? e.g. cutting dependencies or tweaking the build profile.
+- Can we afford to drop intel Mac support entirely? What is the user base for it?
+- No, I meant the global desktop user, not our user. We don't have a user base yet.
+- Will the build optimization work for intel mac as well? Right now it takes 24m to run that single step.
+- Go ahead, optimize first.
+- Make a commit with correct co-author line.
+- Seal the prompt log and then make that commit.

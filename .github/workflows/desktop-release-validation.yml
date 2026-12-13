@@ -104,6 +104,13 @@ jobs:
 
       - name: Verify Mac App Store channel
         if: matrix.platform == 'macos'
+        # Reuse the Store build's dependencies for its tests. Skip optimization
+        # only for this disposable bundle, leaving release packaging unchanged.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/mac-app-store
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: '0'
+          CARGO_PROFILE_RELEASE_LTO: 'off'
         run: |
           npm run build:app-store --workspace @browser-recall/desktop
           node scripts/package-mac-app-store.mjs --verify-local
