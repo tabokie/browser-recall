@@ -74,33 +74,21 @@ function selectChecks() {
     return all('Manual validation runs both platform checks');
 
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  let range;
-  if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-    const base = commit(event.pull_request?.base?.sha, 'pull_request.base.sha');
-    const head = commit(event.pull_request?.head?.sha, 'pull_request.head.sha');
-    range = `${base}...${head}`;
-  } else if (process.env.GITHUB_EVENT_NAME === 'push') {
-    const base = commit(event.before, 'push.before');
+  if (process.env.GITHUB_EVENT_NAME === 'push') {
+    commit(event.before, 'push.before');
     const head = commit(event.after, 'push.after');
     git('rev-parse', '--verify', `${head}^{commit}`);
-    if (/^0+$/.test(base)) return all('Initial push runs both platform checks');
-    try {
-      git('cat-file', '-e', `${base}^{commit}`);
-    } catch (error) {
-      if (error.status !== 128) throw error;
-      // A force-pushed predecessor may no longer be fetchable. Run more coverage
-      // explicitly rather than interpreting an unavailable comparison as no changes.
-      return all(
-        'Push predecessor is unavailable; running both platform checks',
-      );
-    }
-    range = `${base}..${head}`;
-  } else {
+    return all('Pushes to main run both platform checks');
+  }
+  if (process.env.GITHUB_EVENT_NAME !== 'pull_request') {
     throw new Error(
       `Unsupported GitHub event: ${process.env.GITHUB_EVENT_NAME}`,
     );
   }
 
+  const base = commit(event.pull_request?.base?.sha, 'pull_request.base.sha');
+  const head = commit(event.pull_request?.head?.sha, 'pull_request.head.sha');
+  const range = `${base}...${head}`;
   // Disabling rename detection retains both the deleted and added paths. NUL
   // separation also handles file names containing whitespace or newlines.
   const files = git('diff', '--name-only', '--no-renames', '-z', range, '--')

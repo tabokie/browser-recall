@@ -9,12 +9,38 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
 
 const selector = path.resolve(
   import.meta.dirname,
   '../../scripts/select-platform-checks.mjs',
 );
+
+test('push and manual CI validate both Mac architectures while pull requests validate Apple Silicon', () => {
+  const workflow = readFileSync(
+    new URL(
+      '../../.github/workflows/desktop-release-validation.yml',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  // This matrix expression uses only comparisons, logical operators and fromJSON.
+  const expression = workflow.match(/^ +arch: \$\{\{ (.+) \}\}$/m)?.[1];
+  expect(expression).toBeDefined();
+  const architectures = (event) =>
+    runInNewContext(
+      expression,
+      {
+        github: { event_name: event },
+        fromJSON: JSON.parse,
+      },
+      { timeout: 1000 },
+    );
+  expect(architectures('push')).toEqual(['arm64', 'x64']);
+  expect(architectures('workflow_dispatch')).toEqual(['arm64', 'x64']);
+  expect(architectures('pull_request')).toEqual(['arm64']);
+});
 
 function repository() {
   const work = mkdtempSync(
@@ -57,10 +83,14 @@ function repository() {
     });
     return { ...result, output: readFileSync(output, 'utf8') };
   };
-  return { work, root, git, write, commit, base, run };
+  const pullRequest = (baseSha, headSha) =>
+    run('pull_request', {
+      pull_request: { base: { sha: baseSha }, head: { sha: headSha } },
+    });
+  return { work, root, git, write, commit, base, run, pullRequest };
 }
 
-test('platform selection reads real push ranges, dependency changes, deletions and renamed source paths', () => {
+test('pull request selection covers dependency changes, deletions and renamed source paths', () => {
   const repo = repository();
   try {
     let before = repo.base;
@@ -76,7 +106,7 @@ test('platform selection reads real push ranges, dependency changes, deletions a
     ]) {
       repo.write(file);
       const after = repo.commit();
-      const result = repo.run('push', { before, after });
+      const result = repo.pullRequest(before, after);
       expect(result.error).toBeUndefined();
       expect(result.status, result.stderr).toBe(0);
       expect(JSON.parse(result.stdout), file).toMatchObject({
@@ -90,21 +120,23 @@ test('platform selection reads real push ranges, dependency changes, deletions a
     }
     rmSync(path.join(repo.root, 'apps/extension/popup.html'));
     let after = repo.commit();
-    expect(
-      JSON.parse(repo.run('push', { before, after }).stdout),
-    ).toMatchObject({ windows_extension: true, macos_documentation: false });
+    expect(JSON.parse(repo.pullRequest(before, after).stdout)).toMatchObject({
+      windows_extension: true,
+      macos_documentation: false,
+    });
     before = after;
     renameSync(
       path.join(repo.root, 'scripts/documentation-tauri.conf.json'),
       path.join(repo.root, 'archived-config.json'),
     );
     after = repo.commit();
-    expect(
-      JSON.parse(repo.run('push', { before, after }).stdout),
-    ).toMatchObject({ windows_extension: false, macos_documentation: true });
-    expect(
-      JSON.parse(repo.run('push', { before: repo.base, after }).stdout),
-    ).toMatchObject({ windows_extension: true, macos_documentation: true });
+    expect(JSON.parse(repo.pullRequest(before, after).stdout)).toMatchObject({
+      windows_extension: false,
+      macos_documentation: true,
+    });
+    expect(JSON.parse(repo.pullRequest(repo.base, after).stdout)).toMatchObject(
+      { windows_extension: true, macos_documentation: true },
+    );
   } finally {
     rmSync(repo.work, { recursive: true, force: true });
   }
@@ -122,9 +154,7 @@ test('pull request selection includes every branch commit and excludes changes m
     repo.write('apps/desktop/src-tauri/tauri.conf.json');
     const base = repo.commit();
     repo.git('checkout', '--quiet', 'feature');
-    const result = repo.run('pull_request', {
-      pull_request: { base: { sha: base }, head: { sha: head } },
-    });
+    const result = repo.pullRequest(base, head);
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
       windows_extension: true,
@@ -135,16 +165,22 @@ test('pull request selection includes every branch commit and excludes changes m
   }
 });
 
-test('manual validation runs both checks and malformed events fail instead of skipping', () => {
+test('pushes and manual validation run both checks and malformed events fail instead of skipping', () => {
   const repo = repository();
   try {
+    repo.write('README.md', 'Documentation only');
+    const after = repo.commit();
     for (const [eventName, event] of [
+      ['push', { before: repo.base, after }],
       ['workflow_dispatch', {}],
       ['push', { before: '0'.repeat(40), after: repo.base }],
       ['push', { before: '1'.repeat(40), after: repo.base }],
     ]) {
       const result = repo.run(eventName, event);
       expect(result.status, result.stderr).toBe(0);
+      expect(result.output).toBe(
+        'windows_extension=true\nmacos_documentation=true\n',
+      );
       expect(JSON.parse(result.stdout)).toMatchObject({
         windows_extension: true,
         macos_documentation: true,

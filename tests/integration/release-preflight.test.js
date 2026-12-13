@@ -23,6 +23,12 @@ function runPreflightStep(step, response) {
       [
         '#!/bin/bash',
         '[[ " $* " == *" --paginate "* ]] || exit 64',
+        'for arg in "$@"; do',
+        '  if [[ "$arg" == event=* ]]; then',
+        `    jq --arg event "\${arg#event=}" '.workflow_runs |= map(select(.event == $event))' <<< "$GITHUB_API_FIXTURE"`,
+        '    exit "$GITHUB_API_STATUS"',
+        '  fi',
+        'done',
         'printf "%s\\n" "$GITHUB_API_FIXTURE"',
         'exit "$GITHUB_API_STATUS"',
         '',
@@ -60,13 +66,9 @@ test.skipIf(process.platform === 'win32')(
       status: 'completed',
       conclusion: 'success',
     };
+    const step = 'Require successful full-matrix CI on the release commit';
     const check = (...runs) =>
-      runPreflightStep(
-        'Require successful full-matrix CI on the release commit',
-        {
-          body: JSON.stringify({ workflow_runs: runs }),
-        },
-      );
+      runPreflightStep(step, { body: JSON.stringify({ workflow_runs: runs }) });
     const rejected = check(
       { ...run, head_sha: 'b'.repeat(40) },
       { ...run, head_branch: 'topic' },
@@ -77,9 +79,27 @@ test.skipIf(process.platform === 'win32')(
     expect(rejected.status).toBe(1);
     expect(rejected.stdout + rejected.stderr).toContain('CI must pass');
     const push = { ...run, event: 'push' };
-    expect(check({ ...run, conclusion: 'failure' }, push).status).toBe(1);
-    expect(check(push).status).toBe(1);
-    expect(check(push, run).status).toBe(0);
+    const automatic = check(push);
+    expect(automatic.status, automatic.stdout + automatic.stderr).toBe(0);
+    expect(automatic.stdout).toContain(push.html_url);
+    expect(check(run).status).toBe(0);
+    expect(check({ ...run, conclusion: 'failure' }, push).status).toBe(0);
+    expect(
+      check(
+        { ...push, head_sha: 'b'.repeat(40) },
+        { ...push, head_branch: 'topic' },
+        { ...push, event: 'schedule' },
+        { ...push, status: 'in_progress' },
+        { ...push, conclusion: 'failure' },
+        { ...push, conclusion: 'cancelled' },
+      ).status,
+    ).toBe(1);
+    expect(
+      runPreflightStep(step, {
+        body: JSON.stringify({ workflow_runs: [push] }),
+        status: 9,
+      }).status,
+    ).toBe(9);
   },
 );
 

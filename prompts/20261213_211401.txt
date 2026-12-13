@@ -1,0 +1,7 @@
+- Go ahead
+- Prompt hook is recording automated messages again, it starts with "This is an app-generated request for a suggested next user message. The user did not write this message.". We need to purge it from prompt files (/.prompts) in Git history. And update prompt hook to skip this type of message. I also need to know if we can detect this better in the future, does Codex provide flag to identify if the message is automated or manual?
+- No need to repro
+- Why is it that automated CI pass is not enough to run Release? It reports "Manual CI must pass on main for 0960581eb4cced58336fda85bc066fc2a7636caa before Release can sign packages. Run Actions → CI → Run workflow to include Intel Mac validation."
+- I agree. Two approaches: run all checks in automated CI, or run missing checks in release.
+- Go ahead
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.3 Astra

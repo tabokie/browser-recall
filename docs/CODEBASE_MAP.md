@@ -158,7 +158,7 @@ Paths below are relative to `scripts/` unless stated otherwise.
 | `lib/documentation-freshness.mjs`, `check-documentation-screenshots.mjs`                          | Capture fingerprints and image checks                      |
 | `compose-documentation-hero.mjs`, `export-chrome-web-store-screenshots.mjs`                       | Hero composition and store exports                         |
 | `lib/store-screenshots.mjs`, `lib/store-screenshot.swift`                                         | Store provenance and RGB conversion                        |
-| `select-platform-checks.mjs`                                                                      | Relevant-change selection for expensive checks             |
+| `select-platform-checks.mjs`                                                                      | Platform checks by event and pull request changes          |
 | `build-website.mjs`, `serve-website.mjs`                                                          | Static build and project-path preview                      |
 | `generate-website-finder.mjs`                                                                     | Finder sample files generated with production replay       |
 
@@ -176,13 +176,13 @@ HTTPS page-view counting lives in `website/analytics.js`.
 `website/demos/finder-data.json` contains the generated sample library.
 `playwright.website.config.js` and `tests/website/` cover website behavior.
 
-| Workflow/configuration                                  | Responsibility                                           |
-| ------------------------------------------------------- | -------------------------------------------------------- |
-| `.github/workflows/ci.yml`                              | Regular verification matrix                              |
-| `.github/workflows/desktop-release-validation.yml`      | CI installation, updates, and platform regressions       |
-| `.github/workflows/release.yml`                         | Manual packaging, signing, verification, and publication |
-| `.github/workflows/website.yml`                         | Website checks and GitHub Pages deployment               |
-| `package.json`, `rust-toolchain.toml`, `.gitattributes` | Commands, Rust pin, checkout line endings                |
+| Workflow/configuration                                  | Responsibility                                      |
+| ------------------------------------------------------- | --------------------------------------------------- |
+| `.github/workflows/ci.yml`                              | Push, pull request, and manual verification         |
+| `.github/workflows/desktop-release-validation.yml`      | CI installation, updates, and platform regressions  |
+| `.github/workflows/release.yml`                         | Release commit validation, signing, and publication |
+| `.github/workflows/website.yml`                         | Website checks and GitHub Pages deployment          |
+| `package.json`, `rust-toolchain.toml`, `.gitattributes` | Commands, Rust pin, checkout line endings           |
 
 ## Verification
 

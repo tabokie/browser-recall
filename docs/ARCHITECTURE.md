@@ -470,10 +470,13 @@ Local, release, and disk-image builds share staging, signing, verification, and
 atomic output replacement. One product version spans manifests, Cargo/npm metadata,
 lockfiles, and release tags. Release publishes Windows NSIS, macOS arm64/x64 disk
 images and updater archives, both extension ZIPs, signatures, update metadata,
-and checksums. Release requires a successful manual continuous integration (CI)
-run for the dispatch commit and an unused version before using production credentials.
-CI exercises installation, updates, and browser behavior with disposable
-credentials. Both workflows use the same macOS package verifier.
+and checksums.
+
+On pushes to `main` and manual runs, continuous integration (CI) tests installation
+and updates on every release platform using disposable signing keys. CI also
+tests browser behavior. Before using production credentials, Release requires an unused
+version and a successful push or manual CI run on `main` for the exact release
+commit. Both workflows use the same macOS package verifier.
 Extension packages omit the desktop time chart and virtual scroller.
 
 Native packaging and update checks run separately from browser simulations.

@@ -8,14 +8,13 @@ rendering scenario is selected.
 
 macOS documentation validation shares the arm64 native job, reuses the finalized
 desktop bundle, and builds only the no-tray app. Lightweight registration tests
-always run. Regular continuous integration (CI) has six jobs. Manual CI runs
-add the Intel Mac native validation job.
+always run.
 
-`scripts/select-platform-checks.mjs` selects both expensive scenarios from complete
-push ranges or pull request merge-base diffs, including renamed and deleted paths.
-Manual validation selects both scenarios. The Release workflow builds, signs,
-verifies, and publishes artifacts. The measurements below reflect earlier
-scheduling policies.
+Continuous integration (CI) runs all seven jobs on pushes to `main` and manual
+runs, including Intel Mac validation and both scenarios above. Pull requests
+omit the Intel Mac job. For pull requests, `scripts/select-platform-checks.mjs`
+selects the two scenarios using changes since the merge base, including renamed
+and deleted paths. The measurements below reflect earlier scheduling policies.
 
 ## Hosted measurements
 

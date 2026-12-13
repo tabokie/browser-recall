@@ -154,10 +154,10 @@ See [Desktop app](docs/ARCHITECTURE.md#desktop-app) for review timing and persis
 
 ## GitHub releases and updates
 
-Run continuous integration (CI) manually on `main` with **Actions → CI → Run
-workflow**. Once all platform checks pass, run **Actions → Release → Run
-workflow** for the same commit, choosing draft or prerelease as needed. Release
-rejects versions with an existing draft or published release.
+Wait for continuous integration (CI) to pass on `main`, then select
+**Actions → Release → Run workflow** on `main` for the same commit. Choose draft
+or prerelease as needed. Release accepts a successful push or manual CI run
+and rejects versions with an existing draft or published release.
 
 Root `package.json` defines the product version. Align desktop/extension package
 manifests, desktop Cargo/Tauri metadata, extension `manifest.json`, and both
@@ -173,10 +173,10 @@ workflow input rather than a version suffix. Tags use `v<version>`.
 | `browser-recall-v<version>-extension-<browser>.zip` | Chromium (`chrome`) or Firefox extension              |
 | `*.sig`, `latest.json`, `SHA256SUMS`                | Update signatures, update manifest, checksums         |
 
-CI runs installation and update tests for Windows x64 and Apple Silicon Macs
-using disposable updater keys. **Actions → CI → Run workflow** adds Intel Mac
-validation. Release builds Windows x64 and both macOS architectures with
-production credentials, verifies the signed packages and extension archives,
+Pushes to `main` and **Actions → CI → Run workflow** trigger the same installation
+and update tests for Windows x64, Apple Silicon Macs, and Intel Macs using
+disposable updater keys. Release builds all three targets with production
+credentials, verifies the signed packages and extension archives,
 and publishes them. Extension ZIPs contain `manifest.json` at the root and are
 compared with the build output. GitHub retains the build artifacts for seven days.
 

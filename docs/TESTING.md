@@ -200,25 +200,23 @@ cache corruption or prove that the underlying failure is fixed.
 
 ## Hosted CI
 
-Regular continuous integration (CI) runs coverage and lint checks, browser
-extension end-to-end tests, macOS visual tests, native validation on Windows x64
-and macOS arm64, and Windows extension rendering. Website checks run in a
-separate workflow.
-
-Run **Actions → CI → Run workflow** manually to include Intel Mac installation
-and update validation.
+Continuous integration (CI) runs seven jobs on pushes to `main` and manual runs.
+Three native jobs validate Windows x64, Apple Silicon Macs, and Intel Macs.
+The other four cover tests, coverage and linting, browser extension end-to-end
+scenarios, macOS visual regression, and Windows extension rendering. Website
+checks run in a separate workflow.
 
 Native validation builds packages with disposable signing keys and exercises
 installation, updates, and relaunch. Windows signing, cleanup, and artifact
 reports all run before a combined packaging gate. Release requires a successful
-manual CI run for the dispatch commit before using production credentials to
-build, verify, and publish packages for Windows x64 and both macOS architectures.
+push or manual CI run on `main` for the exact release commit before using
+production credentials to build, verify, and publish packages.
 
-`scripts/select-platform-checks.mjs` selects expensive Windows rendering and macOS
-documentation scenarios from full push ranges or pull request merge-base diffs,
-including deleted and renamed paths. An initial push, unavailable force-push
-predecessor, or manual validation selects both checks. Invalid events fail.
-Lightweight macOS registration tests always run in regular CI.
+Pull requests omit Intel Mac validation. For pull requests only,
+`scripts/select-platform-checks.mjs` selects Windows extension rendering and
+macOS documentation URL routing from the changes since the merge base, including
+deleted and renamed paths. Pushes to `main` and manual runs always include both
+checks. Invalid events fail. Lightweight macOS registration tests always run.
 
 Run small native launch/cleanup regressions before packaging. Reused artifacts
 must match the source revision, target, features, and toolchain. Fingerprints should
