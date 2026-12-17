@@ -32,12 +32,14 @@ Paths below are relative to `apps/desktop/`.
 | `ui/desktop-bridge.js`, `ui/desktop-platform.js`                    | Validated Tauri commands and platform APIs                            |
 | `ui/book-elements.js`, `ui/book-typesetting.js`                     | Shared Book highlight grouping, markup, and Justif layout             |
 | `ui/timeline-elements.js`                                           | Timeline rows shared with website demos                               |
+| `ui/desktop-locale.js`                                              | Language selection shared by the desktop and pairing windows          |
 | `ui/sidebar-elements.js`                                            | List controls shared with website demos                               |
 | `ui/bookmark-parser.js`                                             | Bookmark HTML parsing                                                 |
 | `ui/shared.css`, `ui/fonts/`                                        | Typography and bundled fonts                                          |
 | `ui/desktop-reviews.js`, `ui/desktop-updates.js`                    | Review opportunities/cancellation and update controls                 |
 | `src-tauri/src/main.rs`                                             | Daemon lifecycle, commands, events, tray, deep links, single instance |
 | `src-tauri/src/config.rs`, `src-tauri/src/shell_contract.rs`        | Local setup and shell response types                                  |
+| `src-tauri/src/pairing_approval.rs`, `ui/pairing-approval.html`     | Browser pairing approval window and request lifetime                  |
 | `src-tauri/src/library_access.rs`                                   | Mac App Store library picker and persistent sandbox access            |
 | `src-tauri/src/snapshot_open.rs`                                    | Open snapshots or select files in the file manager                    |
 | `src-tauri/src/distribution.rs`                                     | Distribution channel and test-profile restrictions                    |
@@ -91,11 +93,11 @@ Paths below are relative to `crates/`.
 | `daemon/src/sample_library.rs`                                         | Desktop sample list, highlight, snapshot, and cleanup         |
 | `daemon/src/runtime.rs`                                                | Transactions, write order, recovery, sync installation, reset |
 | `daemon/src/storage.rs`                                                | Cache, disk reads, log index, checkpoint writer               |
-| `daemon/src/read_projections.rs`, `daemon/src/mutations.rs`            | View responses and change notifications                       |
+| `daemon/src/read_projections.rs`, `daemon/src/mutations.rs`            | View projections, shared highlight status, and notifications  |
 | `daemon/src/config.rs`                                                 | Locked configuration upgrades and atomic persistence          |
 | `daemon/src/capture_policy.rs`, `daemon/src/rules.rs`                  | Recording policy, rule previews/matching                      |
 | `daemon/src/search.rs`                                                 | Search adapters                                               |
-| `daemon/src/protocol.rs`, `daemon/src/ws_server.rs`                    | Connector protocol and authenticated server                   |
+| `daemon/src/protocol.rs`, `daemon/src/ws_server.rs`                    | Connector protocol, authenticated server, and shutdown        |
 | `daemon/src/pairing.rs`, `daemon/src/connectors.rs`                    | Pairing and connector identities                              |
 | `daemon/src/sync.rs`                                                   | GitHub transport, credentials, scheduling                     |
 | `daemon/src/data_directory_docs.rs`, `daemon/resources/data-AGENTS.md` | Managed data-folder guide                                     |

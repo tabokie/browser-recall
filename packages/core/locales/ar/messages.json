@@ -1117,6 +1117,22 @@
     "message": "الموافقة على طلب الاقتران في Browser Recall Desktop",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "هل تريد السماح بتسجيل نشاط التصفح؟",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "اسمح لـ $1 (معرّف الإضافة: $2) بتسجيل زيارات التصفح في مكتبة Browser Recall المحلية. يمكنك إيقاف التسجيل مؤقتًا من نافذة Browser Recall المنبثقة في شريط الأدوات.",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "رفض",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "السماح بالتسجيل",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "مثل @$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "مع علامة",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "تحميل سجل التصفح الأقدم",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "غير مدرجة في أي قائمة",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "تمت زيارته في أيام متعددة",

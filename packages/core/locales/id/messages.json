@@ -1117,6 +1117,22 @@
     "message": "Setujui permintaan pemasangan di Browser Recall Desktop",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "Izinkan perekaman aktivitas penjelajahan?",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "Izinkan $1 (ID ekstensi: $2) merekam halaman yang dikunjungi ke pustaka Browser Recall lokal Anda. Anda dapat menjeda perekaman dari panel Browser Recall di bilah alat.",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "Tolak",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "Izinkan perekaman",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "sebagai @$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "Bertag",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "Muat riwayat yang lebih lama",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "Tidak ada di daftar mana pun",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "Dikunjungi pada beberapa hari",

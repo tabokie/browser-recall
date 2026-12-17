@@ -81,37 +81,28 @@
       }
 
       .main,
-      .sidebar-content {
-        scrollbar-color: transparent transparent;
+      .sidebar-content,
+      .chart-bars {
+        --desktop-scrollbar-thumb: transparent;
       }
 
       .main.is-scrolling,
       .main.is-scrollbar-hovered,
-      .main:focus-within,
-      .sidebar-content.is-scrolling {
-        scrollbar-color: var(--scrollbar-thumb) transparent;
+      .sidebar-content.is-scrolling,
+      .sidebar-content:hover,
+      .chart-bars.is-scrolling,
+      .chart-bars:hover {
+        --desktop-scrollbar-thumb: var(--scrollbar-thumb);
       }
 
-      .sidebar-content:hover,
-      .sidebar-content:focus-within {
-        scrollbar-color: var(--scrollbar-thumb) transparent;
+      .main,
+      .sidebar-content {
+        scrollbar-color: var(--desktop-scrollbar-thumb) transparent;
       }
 
       .main::-webkit-scrollbar-thumb,
       .sidebar-content::-webkit-scrollbar-thumb {
-        background: transparent;
-      }
-
-      .main.is-scrolling::-webkit-scrollbar-thumb,
-      .main.is-scrollbar-hovered::-webkit-scrollbar-thumb,
-      .main:focus-within::-webkit-scrollbar-thumb,
-      .sidebar-content.is-scrolling::-webkit-scrollbar-thumb {
-        background: var(--scrollbar-thumb);
-      }
-
-      .sidebar-content:hover::-webkit-scrollbar-thumb,
-      .sidebar-content:focus-within::-webkit-scrollbar-thumb {
-        background: var(--scrollbar-thumb);
+        background-color: var(--desktop-scrollbar-thumb);
       }
 
       body {
@@ -830,6 +821,7 @@
       .chart-bars::-webkit-scrollbar-thumb {
         border: 5px solid transparent;
         border-radius: 8px;
+        background-color: var(--desktop-scrollbar-thumb);
         background-clip: padding-box;
         min-width: 32px;
       }
@@ -1992,6 +1984,11 @@
         letter-spacing: 0.3px;
         background: var(--bg-surface-hover);
         border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .timeline-history-pagination {
+        margin-block: 12px;
+        text-align: center;
       }
 
       .empty-timeline {
@@ -5472,6 +5469,16 @@
         </div>
         <div class="section-results-wrapper" id="relatedResultsWrapper">
           <div class="results-container" id="relatedResults"></div>
+        </div>
+        <div class="timeline-history-pagination" hidden>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            id="timelineLoadOlder"
+            data-i18n="desktopLoadOlderHistory"
+          >
+            Load older history
+          </button>
         </div>
       </div>
 

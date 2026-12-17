@@ -76,7 +76,8 @@ export function renderErrorBubble(options) {
       margin:0; max-height:160px; overflow:auto; overflow-wrap:anywhere;
       white-space:pre-wrap; user-select:text; cursor:text; font:inherit;
     }
-    .error-bubble-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .error-bubble-message[data-automatic-focus]:focus { outline:none; }
+    .error-bubble-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:10px; }
     .error-bubble-actions button {
       padding:4px 8px; border:1px solid currentColor; border-radius:3px;
       color:inherit; background:transparent; font:inherit; cursor:pointer;
@@ -112,12 +113,23 @@ export function renderErrorBubble(options) {
     `Browser: ${navigator.userAgent}`,
     detail,
   ].join('\n');
+  function focusMessage() {
+    text.focus({ preventScroll: true });
+    if (!inline || document.activeElement !== text) return;
+    text.setAttribute('data-automatic-focus', '');
+    text.addEventListener(
+      'blur',
+      () => text.removeAttribute('data-automatic-focus'),
+      { once: true },
+    );
+  }
+
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(details);
       status.textContent = labels.copied;
     } catch {
-      text.focus({ preventScroll: true });
+      focusMessage();
       const range = document.createRange();
       range.selectNodeContents(text);
       const selection = root.getSelection?.() || window.getSelection();
@@ -142,9 +154,12 @@ export function renderErrorBubble(options) {
       dismiss();
     }
   });
-  if (inline) document.body.prepend(host);
-  else document.documentElement.appendChild(host);
-  if (inline) text.focus({ preventScroll: true });
+  if (inline) {
+    document.body.prepend(host);
+    focusMessage();
+  } else {
+    document.documentElement.appendChild(host);
+  }
   return host.id;
 }
 

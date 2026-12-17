@@ -30,7 +30,7 @@ async fn shipped_instructions_survive_refresh_and_offline_edits_replay_and_sync(
     assert!(document.starts_with("# Personal instructions\nKeep my list names."));
     assert!(document.contains(&format!("local device ID is `{}`", config.device_id)));
     assert!(!document.contains("{{DEVICE_ID}}"));
-    server.shutdown().await;
+    server.shutdown().await.expect("shutdown daemon");
 
     // Follow the shipped procedure: after shutdown, append canonical events with
     // timestamps beyond both the existing logs and the durable replay watermark.
@@ -134,7 +134,7 @@ async fn shipped_instructions_survive_refresh_and_offline_edits_replay_and_sync(
             .count(),
         1
     );
-    server.shutdown().await;
+    server.shutdown().await.expect("shutdown daemon");
 
     let mut options = support::test_server_options(config_store.clone());
     options.test_control_enabled = false;
@@ -193,7 +193,7 @@ async fn shipped_instructions_survive_refresh_and_offline_edits_replay_and_sync(
             .as_deref(),
         Some("An offline title")
     );
-    server.shutdown().await;
+    server.shutdown().await.expect("shutdown daemon");
 
     let mut options = support::test_server_options(config_store);
     options.test_control_enabled = false;
@@ -227,7 +227,7 @@ async fn shipped_instructions_survive_refresh_and_offline_edits_replay_and_sync(
         .await
         .expect("reset document")
         .contains("# Browser Recall data"));
-    server.shutdown().await;
+    server.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -272,7 +272,7 @@ async fn unreadable_or_malformed_instructions_do_not_block_the_library() {
             .expect("read library")
             .expect("renamed page");
         assert_eq!(page.user_title.as_deref(), Some("The library still works"));
-        server.shutdown().await;
+        server.shutdown().await.expect("shutdown daemon");
         if malformed_document {
             assert_eq!(
                 fs::read_to_string(&document)

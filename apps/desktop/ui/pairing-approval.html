@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="desktopPairingApprovalTitle">
+      Allow browsing activity recording?
+    </title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+
+      body {
+        margin: 0;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+
+      main {
+        padding: 28px;
+      }
+
+      h1 {
+        margin: 0 0 16px;
+        font-size: 1.2rem;
+      }
+
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+
+      form {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-block-start: 24px;
+      }
+
+      button {
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 data-i18n="desktopPairingApprovalTitle">
+        Allow browsing activity recording?
+      </h1>
+      <p id="pairing-message"></p>
+      <form action="pairing-approval.html">
+        <button
+          data-i18n="desktopPairingApprovalDeny"
+          name="decision"
+          value="deny"
+          autofocus
+        >
+          Deny
+        </button>
+        <button
+          data-i18n="desktopPairingApprovalAllow"
+          name="decision"
+          value="approve"
+          disabled
+        >
+          Allow recording
+        </button>
+      </form>
+    </main>
+    <script type="module">
+      import {
+        initializeCatalogI18n,
+        localizeDocument,
+        tr,
+      } from '../../../packages/core/i18n.js';
+      import { resolveDesktopLocale } from './desktop-locale.js';
+
+      const [browserName, extensionId] = window.browserRecallPairingBrowser;
+      const message = document.getElementById('pairing-message');
+      const fallback = `Allow ${browserName} (extension ID: ${extensionId}) to record browsing visits in your local Browser Recall library. You can pause recording from the Browser Recall toolbar popup.`;
+      message.textContent = fallback;
+      document.querySelector('[value="approve"]').disabled = false;
+      const deny = document.querySelector('[value="deny"]');
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') deny.click();
+      });
+      try {
+        const { selected, system } = window.browserRecallPairingLocale;
+        const { effectiveLocale } = resolveDesktopLocale(
+          selected ?? 'system',
+          system ?? navigator.language,
+        );
+        await initializeCatalogI18n({ locale: effectiveLocale });
+        localizeDocument();
+        message.textContent = tr('desktopPairingApprovalMessage', fallback, [
+          browserName,
+          extensionId,
+        ]);
+      } catch (error) {
+        console.error('Could not localize browser pairing approval', error);
+      }
+
+      const root = document.documentElement;
+      // Measure at the width the content will have once the window fits it.
+      root.style.overflowY = 'hidden';
+      try {
+        await window.__TAURI__?.core.invoke('fit_pairing_window', {
+          contentHeight: Math.ceil(
+            document.querySelector('main').getBoundingClientRect().height,
+          ),
+          viewportHeight: window.innerHeight,
+        });
+      } catch (error) {
+        console.error(
+          'Could not size the browser pairing approval window',
+          error,
+        );
+      } finally {
+        root.style.overflowY = '';
+      }
+    </script>
+  </body>
+</html>

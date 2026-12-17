@@ -1117,6 +1117,22 @@
     "message": "Browser Recall Desktop में युग्मन अनुरोध स्वीकृत करें",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "ब्राउज़िंग गतिविधि रिकॉर्ड करने दें?",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "$1 (एक्सटेंशन आईडी: $2) को विज़िट किए गए पेज आपकी स्थानीय Browser Recall लाइब्रेरी में रिकॉर्ड करने दें। आप टूलबार में Browser Recall के पॉपअप से रिकॉर्डिंग रोक सकते हैं।",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "अनुमति न दें",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "रिकॉर्डिंग की अनुमति दें",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "@$1 के रूप में",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "टैग किए गए",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "पुराना ब्राउज़िंग इतिहास लोड करें",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "किसी सूची में नहीं",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "कई दिनों में देखा गया",

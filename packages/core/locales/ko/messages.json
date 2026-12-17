@@ -1117,6 +1117,22 @@
     "message": "Browser Recall Desktop에서 페어링 요청을 승인합니다.",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "브라우징 활동 기록을 허용하시겠습니까?",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "$1(확장 프로그램 ID: $2)이 방문한 페이지를 로컬 Browser Recall 라이브러리에 기록하도록 허용합니다. 도구 모음의 Browser Recall 팝업에서 기록을 일시 중지할 수 있습니다.",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "거부",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "기록 허용",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "@$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "태그 있음",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "이전 방문 기록 더 불러오기",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "어떤 목록에도 없음",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "여러 날 방문함",

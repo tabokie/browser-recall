@@ -13,7 +13,7 @@ import {
   invalidateSettingsCache,
   loadListDisplay,
   loadListTreeProjection,
-  loadAllPageContext,
+  loadTimelinePages,
   loadHighlightHistoryPage,
   loadDesktopConnectorState,
   loadDesktopShellState,
@@ -35,6 +35,7 @@ import {
 } from './settings-controls.js';
 import { createDesktopSync, javascriptRuleEditor } from './desktop-features.js';
 import { createDesktopReviewRequests } from './desktop-reviews.js';
+import { resolveDesktopLocale } from './desktop-locale.js';
 import { attentionStrength, aggregateAttention } from './attention-utils.js';
 import {
   initCharts,
@@ -72,7 +73,6 @@ import {
   groupHighlightHistory,
 } from './book-elements.js';
 import {
-  canonicalRegisteredLocale,
   getActiveLocale,
   initializeCatalogI18n,
   localizeDocument,
@@ -131,15 +131,10 @@ async function initializeDesktopLocalization({
     }
     desktopSystemLocale = resp.locale;
   }
-  let selectedOverride = localeOverride;
-  if (localeOverride !== 'system') {
-    selectedOverride = canonicalRegisteredLocale(localeOverride);
-    if (!selectedOverride) {
-      throw new Error(`Unsupported locale override: ${String(localeOverride)}`);
-    }
-  }
-  const effectiveLocale =
-    selectedOverride !== 'system' ? selectedOverride : desktopSystemLocale;
+  const { selectedOverride, effectiveLocale } = resolveDesktopLocale(
+    localeOverride,
+    desktopSystemLocale,
+  );
   await initializeCatalogI18n({ locale: effectiveLocale });
   for (const element of document.querySelectorAll('[data-i18n-html]')) {
     element.innerHTML = tr(element.dataset.i18nHtml, element.innerHTML.trim());
@@ -292,6 +287,13 @@ const MAIN_SCROLLBAR_HOVER_WIDTH = 12;
 function markActiveScrollbar(event) {
   const el = event.target;
   if (!isScrollableElement(el)) return;
+  // The date chart scrolls to the latest dates when rendered.
+  if (
+    el.classList.contains('chart-bars') &&
+    !el.matches(':hover, :focus-within, .is-scrolling')
+  ) {
+    return;
+  }
 
   el.classList.add('is-scrolling');
   const existingTimer = scrollActivityTimers.get(el);
@@ -963,7 +965,7 @@ const historyState = {
   loadedFiles: new Set(), // filenames already merged into allEntries
   byUrl: new Map(), // url → history entry (deduped, newest wins)
   allEntries: [], // all loaded entries (not deduped), for date-boundary rendering
-  loading: false, // guard against concurrent loads
+  loading: null, // in-flight batch
   fileSizes: {}, // filename → total byte size (for chart estimation)
   devices: [], // device IDs discovered from logs/<device> directories
   avgEntrySize: DEFAULT_AVG_ENTRY_SIZE, // calibrated from loaded batches
@@ -1394,17 +1396,29 @@ function syncSearchSpinnerGeometry() {
   }
 }
 
+let searchSpinnerOwner;
+
 function showSearchSpinner() {
+  searchSpinnerOwner = Symbol();
   document.documentElement.dataset.searching = 'true';
   syncSearchSpinnerGeometry();
+  return searchSpinnerOwner;
 }
-function hideSearchSpinner() {
+function hideSearchSpinner(owner = searchSpinnerOwner) {
+  if (owner !== searchSpinnerOwner) return;
+  searchSpinnerOwner = undefined;
   delete document.documentElement.dataset.searching;
   document
     .querySelectorAll('#contentSearchSpinner rect')
     .forEach((path) =>
       path.getAnimations().forEach((animation) => animation.cancel()),
     );
+}
+
+function activateView(view) {
+  activeView = view;
+  hideSearchSpinner();
+  setTimelinePagination();
 }
 
 window.addEventListener('resize', syncSearchSpinnerGeometry);
@@ -1787,8 +1801,6 @@ async function mergeHistoryMutationsIntoActiveSearch(entries) {
 // Phase 2a: notes. Phase 2b: snapshots streaming.
 async function runProgressiveSearch(allQueries) {
   cancelActiveHistorySearch();
-  const vs = document.getElementById('relatedResults')?._virtualScroller;
-  if (vs) vs.onLoadMore = null;
   const gen = ++searchState.generation;
   searchState.results = [];
   searchState.resultIndex.clear();
@@ -1893,7 +1905,7 @@ function validateHistoryEntries(entries) {
   });
 }
 
-async function loadHistoryBatch() {
+async function loadHistoryBatch(fileBatch = historyState.fileBatch) {
   const nextFiles = historyState.files
     .filter((file) => !historyState.loadedFiles.has(file))
     .slice(0, HISTORY_MAX_FILES - historyState.loadedFiles.size);
@@ -1903,11 +1915,21 @@ async function loadHistoryBatch() {
     historyState.loadedFiles.size >= HISTORY_MAX_FILES
   )
     return [];
-  historyState.loading = true;
-  const batch = nextFiles.slice(0, historyState.fileBatch);
+  const batch = nextFiles.slice(0, fileBatch);
+  const loading = mergeHistoryBatch(batch, historyState.loadedFiles);
+  historyState.loading = loading;
+  try {
+    return await loading;
+  } finally {
+    if (historyState.loading === loading) historyState.loading = null;
+  }
+}
+
+async function mergeHistoryBatch(batch, loadedFiles) {
   try {
     const t0 = performance.now();
     const resp = await sendAction({ action: 'loadHistoryBatch', files: batch });
+    if (loadedFiles !== historyState.loadedFiles) return [];
     const batchEntries = validateHistoryEntries(resp.entries);
     const newItems = [];
     // Entries arrive oldest→newest. History rows consume only canonical page
@@ -1932,10 +1954,10 @@ async function loadHistoryBatch() {
     logDebug(
       `[I/O] loadHistoryBatch: ${batch.length} files, ${batchEntries.length} items, ${newItems.length} new in ${(performance.now() - t0).toFixed(1)}ms`,
     );
-    for (const file of batch) historyState.loadedFiles.add(file);
+    for (const file of batch) loadedFiles.add(file);
     // Calibrate avg entry size from loaded file data
     historyState.batchRawCount += batchEntries.length;
-    const loadedSize = [...historyState.loadedFiles].reduce((sum, file) => {
+    const loadedSize = [...loadedFiles].reduce((sum, file) => {
       if (!Object.prototype.hasOwnProperty.call(historyState.fileSizes, file)) {
         throw new Error(`History file response is missing size for ${file}`);
       }
@@ -1944,10 +1966,8 @@ async function loadHistoryBatch() {
     if (loadedSize > 0 && historyState.batchRawCount > 0) {
       historyState.avgEntrySize = loadedSize / historyState.batchRawCount;
     }
-    historyState.loading = false;
     return newItems;
   } catch (error) {
-    historyState.loading = false;
     showErrorBubble(
       tr('desktopErrorPrefix', `Error loading history: ${error.message}`, [
         error.message,
@@ -1960,19 +1980,14 @@ async function loadHistoryBatch() {
 
 // Load history files until a specific date is covered (single batch).
 async function loadHistoryUntilDate(dateStr) {
+  if (historyState.loading) await historyState.loading;
   const targetFile = dateStr + '.jsonl';
   const targetIdx = historyState.files.indexOf(targetFile);
   if (targetIdx < 0 || historyState.loadedFiles.has(targetFile)) return; // already loaded or not found
   const needed = historyState.files
     .slice(0, targetIdx + 1)
     .filter((file) => !historyState.loadedFiles.has(file)).length;
-  const saved = historyState.fileBatch;
-  historyState.fileBatch = needed;
-  try {
-    await loadHistoryBatch();
-  } finally {
-    historyState.fileBatch = saved;
-  }
+  await loadHistoryBatch(needed);
 }
 
 function resetHistory() {
@@ -1980,7 +1995,7 @@ function resetHistory() {
   historyState.loadedFiles = new Set();
   historyState.byUrl.clear();
   historyState.allEntries = [];
-  historyState.loading = false;
+  historyState.loading = null;
   historyState.fileSizes = {};
   historyState.devices = [];
   historyState.avgEntrySize = DEFAULT_AVG_ENTRY_SIZE;
@@ -2101,7 +2116,7 @@ async function loadRecycleBinEntries() {
 async function showRecycleBin() {
   bindRecycleBinEmptyButton();
   const renderSeq = ++recycleBinRenderSeq;
-  activeView = { type: 'recycle-bin' };
+  activateView({ type: 'recycle-bin' });
   updateSidebarActive();
   updateMainTitle(tr('desktopRecycleBin', 'Recycle Bin'));
   showRecycleBinLayout();
@@ -2288,6 +2303,7 @@ function createDefaultFilterState() {
     hasSnapshots: null,
     liked: null,
     tagged: null,
+    notInAnyList: null,
     visitedMultipleTimes: null,
   };
 }
@@ -2300,13 +2316,15 @@ function validateFilterState(state, key) {
     Array.isArray(state) ||
     Object.keys(state).some((field) => !Object.hasOwn(defaults, field)) ||
     Object.keys(defaults).some(
-      (field) => field !== 'tagged' && !Object.hasOwn(state, field),
+      (field) =>
+        field !== 'tagged' &&
+        field !== 'notInAnyList' &&
+        !Object.hasOwn(state, field),
     )
   ) {
     throw new Error(`Stored filter state ${key} has an invalid shape`);
   }
-  // Filter settings saved before Tagged omit the field.
-  const filter = { tagged: defaults.tagged, ...state };
+  const filter = { ...defaults, ...state };
   const { devices, ...pageFilters } = filter;
   if (
     !devices ||
@@ -2331,6 +2349,7 @@ function isDefaultFilterState(state) {
     state.hasSnapshots === null &&
     state.liked === null &&
     state.tagged === null &&
+    state.notInAnyList === null &&
     state.visitedMultipleTimes === null
   );
 }
@@ -2353,6 +2372,12 @@ function applyFilters(results, excludeListId = null) {
     }
     if (filterState.liked === true) {
       if (!item.likes || item.likes <= 0) return false;
+    }
+    if (
+      filterState.notInAnyList === true &&
+      item.listSlugs?.some((slug) => isPageListTag(slug))
+    ) {
+      return false;
     }
     if (
       filterState.tagged === true &&
@@ -2740,7 +2765,7 @@ function filterByCategory(entries, category) {
 
 // --- Display ---
 async function showCategory(category, { preserveScroll = false } = {}) {
-  activeView = { type: 'category', value: category };
+  activateView({ type: 'category', value: category });
   updateSidebarActive();
   const categoryLabels = {
     all: 'History',
@@ -3036,7 +3061,7 @@ function updateHighlightHistoryItem(oldNoteSlug, newNoteSlug, noteText) {
 }
 
 function activateHighlightsHistoryShell() {
-  activeView = { type: HIGHLIGHT_HISTORY_VIEW_TYPE };
+  activateView({ type: HIGHLIGHT_HISTORY_VIEW_TYPE });
   updateSidebarActive();
   updateMainTitle(tr('desktopBook', 'Book'), 'desktopBook');
 }
@@ -3243,7 +3268,7 @@ function enrichPinResult(r, pins, pageSnap) {
 // Summarize a query tree into a short display name for lists
 
 function activateExploreShell() {
-  activeView = { type: 'explore', name: null };
+  activateView({ type: 'explore', name: null });
   updateSidebarActive();
   updateMainTitle(tr('desktopTimeline', 'Timeline'), 'desktopTimeline');
 }
@@ -3337,7 +3362,7 @@ async function refreshListPins({ preserveScroll = true } = {}) {
 async function showList(list) {
   const displayName = listDisplayName(list);
   const view = { type: 'list', id: list.slug, name: list.name || null };
-  activeView = view;
+  activateView(view);
   const query = await loadSearchQuery();
   if (activeView !== view) return;
   committedSearchQuery = committedQueryFromSession(query);
@@ -3961,7 +3986,9 @@ function runActiveSearchPipeline() {
     if (runActiveSearchPipeline._preserveScroll) {
       preserveRelatedScrollOnNextRender = true;
     }
-    runSearchFilterPipeline();
+    void runSearchFilterPipeline().catch((error) =>
+      surfaceBackgroundError('Could not filter Timeline', error),
+    );
   } else if (activeView.type === 'list') {
     if (runActiveSearchPipeline._preserveScroll) {
       preserveRelatedScrollOnNextRender = true;
@@ -4285,6 +4312,19 @@ function processHistoryForDisplay(entries, { globalDedup = false } = {}) {
   return results;
 }
 
+function historyVisitDatesByUrl(entries) {
+  const datesByUrl = new Map();
+  for (const { action, url, timestamp } of entries) {
+    if (action !== 'visit_page') continue;
+    const date = new Date(timestamp);
+    const day =
+      date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+    if (!datesByUrl.has(url)) datesByUrl.set(url, new Set());
+    datesByUrl.get(url).add(day);
+  }
+  return datesByUrl;
+}
+
 async function readWithCurrentListMemberships(read, isCurrent = () => true) {
   // A read started before a confirmed pin change can contain older memberships.
   let revision;
@@ -4304,15 +4344,27 @@ async function enrichFromEntityStorage(entries, opts = {}) {
   const contexts = await readWithCurrentListMemberships(() =>
     loadPageContext(allSlugs),
   );
+  const historyDates =
+    includeVisitDates &&
+    filterState.visitedMultipleTimes === true &&
+    entries.some((entry) => !contexts[entry.slug])
+      ? historyVisitDatesByUrl(historyState.allEntries)
+      : null;
 
   for (const entry of entries) {
     const context = contexts[entry.slug];
-    if (!context) continue;
+    entry.listSlugs = context?.lists.map((list) => list.slug) ?? [];
+    if (!context) {
+      if (historyDates) {
+        entry.visitDates = [...(historyDates.get(entry.url) ?? [])];
+        entry.visitCount = entry.visitDates.length;
+      }
+      continue;
+    }
     const { page } = context;
     if (!entry.title && page.title) entry.title = page.title;
     entry.user_title = page.user_title ?? null;
     entry.hasSnapshots = page.hasSnapshots === true;
-    entry.listSlugs = context.lists.map((list) => list.slug);
     entry.likes = page.likes ?? 0;
     if (!entry.deviceIds || entry.deviceIds.size === 0) {
       entry.deviceIds = new Set(Object.keys(page.timestamps));
@@ -4324,7 +4376,7 @@ async function enrichFromEntityStorage(entries, opts = {}) {
       entry.visitDates = page.visitDates;
     }
     entry.visitCount = page.visitDates.length;
-    entry.hasHighlightNotes = context.notes.length > 0;
+    entry.hasHighlightNotes = context.hasHighlightNotes;
   }
 }
 
@@ -7654,8 +7706,13 @@ function parsePreciseHistoryMutation(request) {
 let mutationRefreshTimer = null;
 const pendingHistoryMutationRequests = [];
 
-async function refreshTaggedResults(urls) {
-  if (filterState.tagged !== true || searchDraftPreviewActive) return;
+async function refreshListMembershipFilteredResults(urls) {
+  if (
+    searchDraftPreviewActive ||
+    (filterState.tagged !== true && filterState.notInAnyList !== true)
+  ) {
+    return;
+  }
   const affected = urls?.length ? new Set(urls) : null;
   if (activeView.type === 'list') {
     if (affected && !listPinsData.some((pin) => affected.has(pin.url))) return;
@@ -7669,7 +7726,7 @@ async function refreshTaggedResults(urls) {
   }
 
   // Keep the existing search and update the affected candidates, including
-  // pages currently hidden by Tagged.
+  // pages currently hidden by a filter.
   let changed = false;
   for (const result of searchState.results) {
     if (affected && !affected.has(result.url)) continue;
@@ -7794,12 +7851,22 @@ chrome.runtime.onMessage.addListener((request) => {
       void refreshCurrentView();
     } else {
       const urls = request.urls ?? (request.url ? [request.url] : undefined);
-      void refreshTaggedResults(urls).catch((error) =>
-        surfaceBackgroundError('Could not refresh Tagged results', error),
+      void refreshListMembershipFilteredResults(urls).catch((error) =>
+        surfaceBackgroundError(
+          'Could not refresh list membership filters',
+          error,
+        ),
       );
     }
   } else if (type === 'lists') {
+    listMembershipRevision++;
     renderLists();
+    void refreshListMembershipFilteredResults(request.urls).catch((error) =>
+      surfaceBackgroundError(
+        'Could not refresh list membership filters',
+        error,
+      ),
+    );
   } else if (type === 'settings') {
     invalidateSettingsCache();
   } else if (type === 'note') {
@@ -8017,6 +8084,13 @@ function renderFilterPanelHtml() {
     tr('desktopTagged', 'Tagged'),
     filterState.tagged,
   );
+  if (activeView.type === 'explore') {
+    html += renderCheckboxFilter(
+      'notInAnyList',
+      tr('desktopNotInAnyList', 'Not in any list'),
+      filterState.notInAnyList,
+    );
+  }
   html += renderCheckboxFilter(
     'visitedMultipleTimes',
     tr('desktopVisitedMultipleTimes', 'Visited on multiple days'),
@@ -8050,6 +8124,7 @@ function updateSearchDraftClearButton(container = document) {
 
 function showSearchDraftEmptyResults() {
   if (activeView.type !== 'explore' && activeView.type !== 'list') return;
+  setTimelinePagination();
   searchDraftPreviewActive = true;
   cancelActiveHistorySearch();
   clearProgressiveSearchState();
@@ -8292,17 +8367,14 @@ function bindFilterEvents(container) {
     });
 }
 
-// Entity-scan filter: scan page checkpoints instead of all history JSONL files.
-// Page projections contain the materialized visit state and page properties
-// needed by filters without loading raw event logs.
-function entityScanResults(contexts) {
-  // Build display rows from page entities
-  const seenUrls = new Set();
-  const results = [];
+// Keep a per-search cursor over loaded history alongside the page projection.
+function createTimelinePageCursor(pages) {
+  const checkpointRows = new Map();
 
-  for (const [slug, { page, notes, lists }] of Object.entries(contexts)) {
-    if (seenUrls.has(page.url)) continue;
-    seenUrls.add(page.url);
+  for (const [slug, { page, hasHighlightNotes, listSlugs }] of Object.entries(
+    pages,
+  )) {
+    if (checkpointRows.has(page.url)) continue;
 
     const timestamps = page.timestamps;
     const deviceTimestamps = Object.values(timestamps);
@@ -8318,7 +8390,7 @@ function entityScanResults(contexts) {
     const day =
       d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
-    results.push({
+    checkpointRows.set(page.url, {
       url: page.url,
       title: page.title || '',
       user_title: page.user_title,
@@ -8327,7 +8399,6 @@ function entityScanResults(contexts) {
       day,
       attScore: attentionStrength(page),
       attDetail: page,
-      notes,
       timestamps:
         deviceTimestamps.length > 0
           ? deviceTimestamps.sort((a, b) => b - a)
@@ -8336,45 +8407,49 @@ function entityScanResults(contexts) {
       latestTs,
       deviceIds: new Set(Object.keys(timestamps)),
       hasSnapshots: page.hasSnapshots === true,
-      listSlugs: lists.map((list) => list.slug),
+      listSlugs,
       likes: page.likes,
       createdAt: page.createdAt,
-      hasHighlightNotes: notes.length > 0,
+      hasHighlightNotes,
       visitCount: page.visitDates.length,
       relevance: 0,
     });
   }
 
-  // Merge pages from pending queue / already-loaded history that may not be on disk yet
-  for (const item of historyState.allEntries) {
-    if (!item.url) continue;
-    const slug = item.slug || generateSlugFromUrl(item.url);
-    if (seenUrls.has(item.url)) continue;
-    seenUrls.add(item.url);
-    const deviceIds = new Set();
-    if (item.deviceId) deviceIds.add(item.deviceId);
-    results.push({
-      url: item.url,
-      title: item.title || '',
-      user_title: item.user_title,
-      slug,
-      timestamp: item.timestamp,
-      day: (() => {
-        const d = new Date(item.timestamp);
-        return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-      })(),
-      attScore: attentionStrength(item),
-      attDetail: item,
-      notes: [],
-      timestamps: [item.timestamp],
-      visitDates: [],
-      latestTs: item.timestamp,
-      deviceIds,
-      relevance: 0,
-    });
-  }
-
-  return results;
+  const historyRows = new Map();
+  let offset = 0;
+  return () => {
+    const history = historyEntriesWithUrls(
+      historyState.allEntries
+        .slice(offset)
+        .filter(({ url }) => !checkpointRows.has(url)),
+    );
+    offset = historyState.allEntries.length;
+    const datesByUrl = historyVisitDatesByUrl(history);
+    for (const item of processHistoryForDisplay(history, {
+      globalDedup: true,
+    })) {
+      const previous = historyRows.get(item.url);
+      const row =
+        !previous || item.latestTs > previous.latestTs ? item : previous;
+      row.visitDates = [
+        ...new Set([
+          ...(previous?.visitDates ?? []),
+          ...(datesByUrl.get(item.url) ?? []),
+        ]),
+      ];
+      row.visitCount = row.visitDates.length;
+      row.relevance = 0;
+      if (previous) {
+        row.timestamps = [
+          ...new Set([...previous.timestamps, ...item.timestamps]),
+        ].sort((a, b) => b - a);
+        row.deviceIds = new Set([...previous.deviceIds, ...item.deviceIds]);
+      }
+      historyRows.set(item.url, row);
+    }
+    return [...checkpointRows.values(), ...historyRows.values()];
+  };
 }
 
 function historyEntriesWithUrls(entries) {
@@ -8387,44 +8462,43 @@ function historyEntriesWithUrls(entries) {
 }
 
 async function loadMoreExploreHistory(scroller) {
-  // Filters may have changed since this pagination callback was attached.
-  const hasActiveFilters = !isDefaultFilterState(filterState);
-  if (hasActiveFilters) showSearchSpinner();
-  do {
-    const newItems = await loadHistoryBatch();
-    if (newItems.length === 0) break;
-    if (hasActiveFilters)
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    let newResults = processHistoryForDisplay(
-      historyEntriesWithUrls(newItems),
-    ).map((item) => ({ ...item, relevance: 0 }));
-    if (newResults.length === 0) continue;
-    if (hasActiveFilters) {
-      await enrichFromEntityStorage(newResults);
-      newResults = applyFilters(newResults);
-    }
-    if (newResults.length === 0) continue;
+  const view = activeView;
+  const generation = searchState.generation;
+  const newItems = await loadHistoryBatch();
+  if (view !== activeView || generation !== searchState.generation) return;
 
-    const sort = relatedSortState.column
-      ? relatedSortState
-      : { column: 'lastVisit', direction: 'desc' };
-    scroller.appendData(applySortOrder(newResults, sort));
-    if (!hasActiveFilters) {
-      enrichFromEntityStorage(newResults, {
-        includeVisitDates: false,
-      }).then(() => scroller.refreshVisible());
-    }
-    break;
-  } while (
-    hasActiveFilters &&
-    historyState.loadedFiles.size <
-      Math.min(historyState.files.length, HISTORY_MAX_FILES)
+  const results = processHistoryForDisplay(
+    historyEntriesWithUrls(newItems),
+  ).map((item) => ({ ...item, relevance: 0 }));
+  if (results.length === 0) return;
+  const sort = relatedSortState.column
+    ? relatedSortState
+    : { column: 'lastVisit', direction: 'desc' };
+  scroller.appendData(applySortOrder(results, sort));
+  await enrichFromEntityStorage(results, { includeVisitDates: false });
+  scroller.refreshVisible();
+}
+
+function hasOlderTimelineHistory() {
+  return (
+    historyState.loadedFiles.size < HISTORY_MAX_FILES &&
+    historyState.files.some((file) => !historyState.loadedFiles.has(file))
   );
-  if (hasActiveFilters) hideSearchSpinner();
+}
+
+function setTimelinePagination(loadOlder) {
+  const button = document.getElementById('timelineLoadOlder');
+  button.parentElement.hidden = !loadOlder;
+  button.onclick = loadOlder ?? null;
+  button.disabled = false;
 }
 
 async function runSearchFilterPipeline() {
   if (activeView.type !== 'explore') return;
+  const currentScroller =
+    document.getElementById('relatedResults')._virtualScroller;
+  if (currentScroller) currentScroller.onLoadMore = null;
+  setTimelinePagination();
   cardDataByUrl.clear();
 
   const query = committedSearchQuery.trim();
@@ -8443,30 +8517,108 @@ async function runSearchFilterPipeline() {
   // No search queries → show all history (demand-loaded)
   const hasActiveFilters = !isDefaultFilterState(filterState);
 
-  let results;
-  if (hasActiveFilters) {
-    // Page projections are the authoritative filter input.
-    showSearchSpinner();
-    try {
-      const contexts = await readWithCurrentListMemberships(
-        loadAllPageContext,
-        isCurrent,
-      );
-      if (!isCurrent()) return;
-      results = applyFilters(entityScanResults(contexts));
-    } catch (error) {
-      if (isCurrent()) throw error;
+  const spinner = hasActiveFilters ? showSearchSpinner() : null;
+  if (!hasActiveFilters) hideSearchSpinner();
+  try {
+    // A superseded paginator can still merge its batch into shared history.
+    if (!hasActiveFilters) {
+      const pendingBatch = historyState.loading;
+      renderUnfilteredTimeline();
+      if (pendingBatch) {
+        await pendingBatch;
+        if (isCurrent()) {
+          preserveRelatedScrollOnNextRender = true;
+          renderUnfilteredTimeline();
+        }
+      }
       return;
-    } finally {
-      if (generation === searchState.generation) hideSearchSpinner();
     }
-  } else {
-    hideSearchSpinner();
-    results = processHistoryForDisplay(
-      historyEntriesWithUrls(historyState.allEntries),
-    ).map((item) => ({ ...item, relevance: 0 }));
+
+    const pages = await readWithCurrentListMemberships(
+      loadTimelinePages,
+      isCurrent,
+    );
+    if (!isCurrent()) return;
+    if (historyState.loading) await historyState.loading;
+    if (isCurrent())
+      await renderFilteredTimeline(createTimelinePageCursor(pages), isCurrent);
+  } catch (error) {
+    if (isCurrent()) throw error;
+  } finally {
+    if (spinner) hideSearchSpinner(spinner);
+  }
+}
+
+function renderUnfilteredTimeline() {
+  const results = processHistoryForDisplay(
+    historyEntriesWithUrls(historyState.allEntries),
+  ).map((item) => ({ ...item, relevance: 0 }));
+  renderExploreHistoryResults(results, false);
+}
+
+async function renderFilteredTimeline(readRows, isCurrent) {
+  const main = document.querySelector('.main');
+  const button = document.getElementById('timelineLoadOlder');
+  const canMatchHistoryOnlyPages =
+    filterState.notInAnyList === true &&
+    !filterState.hasHighlights &&
+    !filterState.hasSnapshots &&
+    !filterState.liked &&
+    !filterState.tagged;
+  let displayedCount = 0;
+  let pending;
+  const loadOlder = () => {
+    if (!isCurrent() || pending) return pending;
+    button.disabled = true;
+    const spinner = showSearchSpinner();
+    pending = render(false)
+      .catch((error) => {
+        if (isCurrent())
+          surfaceBackgroundError(
+            'Could not filter older Timeline history',
+            error,
+          );
+      })
+      .finally(() => {
+        pending = null;
+        hideSearchSpinner(spinner);
+        if (isCurrent()) button.disabled = false;
+      });
+    return pending;
+  };
+  async function render(fillViewport) {
+    while (isCurrent()) {
+      const results = applyFilters(readRows());
+      const canLoadMore = canMatchHistoryOnlyPages && hasOlderTimelineHistory();
+      if (!canLoadMore || results.length > displayedCount) {
+        if (displayedCount > 0) preserveRelatedScrollOnNextRender = true;
+        renderExploreHistoryResults(
+          results,
+          true,
+          canLoadMore ? loadOlder : undefined,
+        );
+        displayedCount = results.length;
+        if (
+          !canLoadMore ||
+          !fillViewport ||
+          main.scrollHeight > main.clientHeight
+        )
+          return;
+      }
+      await (historyState.loading ?? loadHistoryBatch());
+    }
   }
 
+  pending = render(true);
+  try {
+    await pending;
+  } finally {
+    pending = null;
+  }
+}
+
+function renderExploreHistoryResults(results, hasActiveFilters, loadOlder) {
+  setTimelinePagination(loadOlder);
   const relatedContainer = document.getElementById('relatedResults');
   if (results.length === 0) {
     disableRelatedVirtualScrollerForDirectRender(relatedContainer);
@@ -8527,9 +8679,20 @@ async function runSearchFilterPipeline() {
     );
   }
 
-  // Demand-load more history when scrolling (for all-history mode).
-  // Skip when entity scan was used — all matching pages are already loaded.
-  vs.onLoadMore = hasActiveFilters ? null : () => loadMoreExploreHistory(vs);
+  vs.onLoadMore = null;
+  if (hasOlderTimelineHistory()) {
+    if (!hasActiveFilters) {
+      vs.onLoadMore = () =>
+        loadMoreExploreHistory(vs).catch((error) =>
+          surfaceBackgroundError(
+            'Could not load older Timeline history',
+            error,
+          ),
+        );
+    } else if (loadOlder) {
+      vs.onLoadMore = loadOlder;
+    }
+  }
 
   renderExploreHistoryChart(results);
 }

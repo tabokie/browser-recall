@@ -178,7 +178,7 @@ async fn drain_pipeline_preserves_fifo_order_for_page_updates() {
         vec!["visit_page", "leave_page", "rename_page", "rate_page"]
     );
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -273,5 +273,5 @@ async fn drain_pipeline_reconciles_list_manifests_after_sequential_mutations() {
         .iter()
         .any(|entry| entry.key == "list:reading"));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }

@@ -1117,6 +1117,22 @@
     "message": "批准 Browser Recall Desktop 中的配對請求",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "允許記錄瀏覽活動嗎？",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "允許 $1（擴充功能 ID：$2）將造訪記錄儲存至本機 Browser Recall 資料庫。你可以在工具列的 Browser Recall 彈出視窗中暫停記錄。",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "拒絕",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "允許記錄",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "如@$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "有標籤",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "載入更早的瀏覽記錄",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "不在任何清單中",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "多日造訪",

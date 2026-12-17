@@ -25,6 +25,7 @@ import { isolatedDesktopEnvironment } from './windows-desktop-test-profile.mjs';
 import { removeTestProfile } from './windows-desktop-process.mjs';
 import { requireIsolatedMacosSession } from '../../scripts/lib/macos-native-session.mjs';
 import { frameNativeUpdateWindow } from './native-update-window.mjs';
+import { stallSnapshotResponse } from './stalled-snapshot-response.mjs';
 import { timeAsyncBuildStep } from '../../scripts/lib/build-timing.mjs';
 import { verifyWindowsInstalledExecutable } from '../../scripts/verify-windows-installed-executable.mjs';
 import {
@@ -74,6 +75,7 @@ let helper;
 let pid;
 let child;
 let socket;
+let stalledSocket;
 let windowsInstalled = false;
 let downloads = 0;
 let manifests = 0;
@@ -201,9 +203,11 @@ function request(connection, message, type) {
     connection.send(JSON.stringify(message));
   });
 }
-async function connect(port) {
+async function connect(port, createConnection) {
   const connection = new WebSocket(`ws://127.0.0.1:${port}`, {
     headers: { Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' },
+    createConnection,
+    handshakeTimeout: 5000,
   });
   connection.on('error', () => {});
   try {
@@ -383,13 +387,23 @@ await withCleanup(async () => {
         ui('dump').includes(`Update available (${version})`),
       );
       assert.equal(downloads, 0, 'Checking must never download or install');
-      // Leave a connector session open and accept another write immediately before installation.
+      // Accept an edit, then leave a second connector stalled inside a snapshot response.
       const edited = await command('updateNote', {
         noteSlug: note.noteSlug,
         note: 'accepted immediately before installation',
       });
       assert.equal(typeof edited.noteSlug, 'string');
       assert.notEqual(edited.noteSlug, note.noteSlug);
+      let transport;
+      stalledSocket = await connect(port, () => {
+        transport = net.createConnection({ host: '127.0.0.1', port });
+        return transport;
+      });
+      const verifyInterruptedResponse = await stallSnapshotResponse(
+        stalledSocket,
+        transport,
+        data,
+      );
       const oldPid = pid;
       let disconnected = false;
       socket.once('close', () => {
@@ -412,6 +426,7 @@ await withCleanup(async () => {
       ).then((value) => {
         pid = value;
       });
+      await verifyInterruptedResponse();
       // Authenticate against the same isolated daemon before looking for UI
       // controls. A lost profile must fail as a reconnect error, not a UI timeout.
       socket = await waitFor('Connector reconnect using retained token', () =>
@@ -468,6 +483,7 @@ await withCleanup(async () => {
     },
   );
 }, [
+  () => stalledSocket?.terminate(),
   () => socket?.terminate(),
   () => {
     if (existsSync(path.join(profile, 'logs'))) {

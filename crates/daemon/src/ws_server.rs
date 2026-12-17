@@ -223,17 +223,17 @@ impl ServerHandle {
         }
     }
 
-    pub async fn shutdown(mut self) {
-        let storage = self.shared.storage.clone();
+    pub async fn shutdown(mut self) -> std::io::Result<()> {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
         }
-        if let Err(error) = self.task.await {
-            tracing::error!(%error, "daemon server task failed during shutdown");
-        }
-        if let Err(error) = storage.flush_checkpoints().await {
-            tracing::error!(%error, "checkpoint flush failed during shutdown");
-        }
+        let connections = self.task.await.map_err(|error| {
+            std::io::Error::other(format!(
+                "daemon server task failed during shutdown: {error}"
+            ))
+        });
+        let checkpoints = self.shared.storage.flush_checkpoints().await;
+        connections.and(checkpoints)
     }
 }
 
@@ -409,8 +409,8 @@ pub async fn start_server(options: ServerStartOptions) -> Result<ServerHandle, W
                     }
                 }
             }
-            // Let an accepted command finish, then close the connection at the
-            // next read boundary. Never abort a task while appending a log event.
+            // Interrupt socket I/O and pending approvals while letting accepted commands finish.
+            // Never abort a task while appending a log event.
             task_shared.stopping.send_replace(true);
             while let Some(result) = connections.join_next().await {
                 if let Err(error) = result {
@@ -484,17 +484,18 @@ async fn handle_connection(
 
     let origin = origin_slot.lock().clone();
     info!(?origin, "accepted websocket connection");
-    let (mut write, mut read) = ws_stream.split();
+    let (sink, mut read) = ws_stream.split();
+    let mut write = ConnectorWriter {
+        sink,
+        stopping: stopping.clone(),
+    };
     let mut revoke_rx = shared.revoke_tx.subscribe();
     let mut change_rx = shared.change_message_tx.subscribe();
     let mut connected_connector = None::<ConnectedConnector>;
     let mut authenticated = false;
-    loop {
+    'connection: loop {
         if *stopping.borrow() {
-            write
-                .send(Message::Close(None))
-                .await
-                .map_err(|error| WsServerError::Handshake(error.to_string()))?;
+            write.send(Message::Close(None)).await?;
             break;
         }
         let message = tokio::select! {
@@ -931,8 +932,29 @@ async fn handle_connection(
                     "pairing request pending"
                 );
 
-                let decision =
-                    with_timeout(&shared.approver, request.clone(), shared.pair_timeout).await;
+                let decision = {
+                    let approval =
+                        with_timeout(&shared.approver, request.clone(), shared.pair_timeout);
+                    tokio::pin!(approval);
+                    loop {
+                        tokio::select! {
+                            biased;
+                            _ = stopping.changed() => continue 'connection,
+                            result = &mut approval => break result,
+                            message = read.next() => match message {
+                                Some(Ok(Message::Close(_))) | None => break 'connection,
+                                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {},
+                                Some(Ok(_)) => {
+                                    send_json(&mut write, &invalid_message_error(
+                                        "Wait for pairing approval before sending commands".to_string(),
+                                    )).await?;
+                                    break 'connection;
+                                }
+                                Some(Err(error)) => return Err(WsServerError::Handshake(error.to_string())),
+                            },
+                        }
+                    }
+                };
                 match decision {
                     Ok(PairingDecision::Approve) => {
                         let token = Token(random_string(32));
@@ -1229,18 +1251,36 @@ fn upsert_connector(connectors: &mut Vec<ApprovedConnector>, candidate: Approved
     }
 }
 
+struct ConnectorWriter {
+    sink: futures_util::stream::SplitSink<tokio_tungstenite::WebSocketStream<TcpStream>, Message>,
+    stopping: watch::Receiver<bool>,
+}
+
+impl ConnectorWriter {
+    async fn send(&mut self, message: Message) -> Result<(), WsServerError> {
+        // Give ready replies and close frames a chance to flush. A browser that
+        // stops reading must not hold up desktop quit or update installation.
+        tokio::select! {
+            biased;
+            result = self.sink.send(message) => {
+                result.map_err(|error| WsServerError::Handshake(error.to_string()))
+            }
+            _ = self.stopping.wait_for(|stopping| *stopping) => {
+                Err(WsServerError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Interrupted,
+                    "connector write interrupted by daemon shutdown",
+                )))
+            }
+        }
+    }
+}
+
 async fn send_json(
-    write: &mut futures_util::stream::SplitSink<
-        tokio_tungstenite::WebSocketStream<TcpStream>,
-        Message,
-    >,
+    write: &mut ConnectorWriter,
     message: &DaemonMessage,
 ) -> Result<(), WsServerError> {
     let payload = serde_json::to_string(message)?;
-    write
-        .send(Message::Text(payload))
-        .await
-        .map_err(|error| WsServerError::Handshake(error.to_string()))
+    write.send(Message::Text(payload)).await
 }
 
 async fn ingest_snapshot(

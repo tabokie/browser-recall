@@ -17,6 +17,7 @@ mod logging;
 mod login_item;
 #[cfg(target_os = "macos")]
 mod macos_window_frame;
+mod pairing_approval;
 mod reviews;
 mod reviews_native;
 mod search;
@@ -34,9 +35,6 @@ use browser_recall_daemon::commands::{
     list_history_files, list_paired_browsers, load_history_batch, page_relations_payload,
     pair_browser_revoke, preview_rule_payload, search_notes as command_search_notes,
     search_snapshots as command_search_snapshots,
-};
-use browser_recall_daemon::pairing::{
-    ApprovalFuture, PairingApprover, PairingDecision, PairingRequest,
 };
 use browser_recall_daemon::protocol::{MutationPayload, RuleBatchEntry, RulePayload};
 use browser_recall_daemon::read_projections::{HighlightHistoryCursor, ReadProjections};
@@ -74,7 +72,8 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+#[cfg(not(feature = "mac-app-store"))]
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 #[cfg(not(feature = "mac-app-store"))]
 use tokio::sync::Notify;
@@ -224,33 +223,6 @@ struct BridgeStorageBroadcastRequest {
     area_name: String,
     source_id: Option<String>,
     changes: Value,
-}
-
-fn pairing_approver(app: AppHandle) -> PairingApprover {
-    std::sync::Arc::new(move |request: PairingRequest| -> ApprovalFuture {
-        let app = app.clone();
-        Box::pin(async move {
-            let message = format!(
-                "Allow {} (extension ID: {}) to record browsing visits in your local Browser Recall library. You can pause recording from the Browser Recall toolbar popup.",
-                request.browser_name, request.extension_id
-            );
-            let approved = app
-                .dialog()
-                .message(message)
-                .title("Allow browsing activity recording?")
-                .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Allow recording".to_string(),
-                    "Deny".to_string(),
-                ))
-                .blocking_show();
-
-            if approved {
-                PairingDecision::Approve
-            } else {
-                PairingDecision::Deny
-            }
-        })
-    })
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -578,7 +550,7 @@ fn window_title(state: &ShellState) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use browser_recall_daemon::pairing::static_approver;
+    use browser_recall_daemon::pairing::{static_approver, PairingDecision};
     use std::sync::atomic::AtomicUsize;
 
     fn tray_menu_shows_on_right_click() -> bool {
@@ -751,7 +723,7 @@ mod tests {
 
         assert_eq!(recovered_config.data_dir, config.data_dir);
         assert!(server.port() > 0);
-        server.shutdown().await;
+        server.shutdown().await.expect("shutdown daemon");
     }
 
     #[test]
@@ -1010,9 +982,26 @@ fn server_storage_for_app(app: &AppHandle) -> Option<Storage> {
 }
 
 fn server_read_projections_for_app(app: &AppHandle) -> Option<ReadProjections> {
-    let state = app.state::<DesktopState>();
+    let state = app.try_state::<DesktopState>()?;
     let server = state.server.lock();
     server.as_ref().map(ServerHandle::read_projections)
+}
+
+fn pairing_approver(app: AppHandle) -> browser_recall_daemon::pairing::PairingApprover {
+    pairing_approval::pairing_approver(app.clone(), move || {
+        let projections = server_read_projections_for_app(&app);
+        async move {
+            let Some(projections) = projections else {
+                return Ok(None);
+            };
+            let settings = projections.settings().await?;
+            Ok(settings
+                .as_ref()
+                .and_then(|settings| settings.get("localeOverride"))
+                .and_then(Value::as_str)
+                .map(str::to_string))
+        }
+    })
 }
 
 fn storage_for_app(app: &AppHandle) -> Result<Storage, String> {
@@ -1484,12 +1473,7 @@ async fn drain_desktop(
     let guard = state.operations.clone().write_owned().await;
     let server = state.server.lock().take();
     if let Some(server) = server {
-        let storage = server.storage();
-        server.shutdown().await;
-        storage
-            .flush_checkpoints()
-            .await
-            .map_err(|error| error.to_string())?;
+        server.shutdown().await.map_err(|error| error.to_string())?;
     }
     Ok(guard)
 }
@@ -1508,7 +1492,7 @@ fn request_desktop_quit(app: &AppHandle, code: i32) {
         let state = app.state::<DesktopState>();
         let drained = drain_desktop(&state).await;
         if let Err(error) = &drained {
-            warn!(%error, "could not flush checkpoints before quitting Browser Recall");
+            warn!(%error, "could not complete daemon shutdown before quitting Browser Recall");
         }
         *state.quit_state.lock() = QuitState::Ready;
         app.exit(code);
@@ -1804,8 +1788,8 @@ async fn bridge_action(app: AppHandle, request: Value) -> Result<Value, String> 
             let pages = read_projections()?.page_context(&slugs).await?;
             json!({ "success": true, "pages": pages })
         }
-        "getAllPageContext" => {
-            let pages = read_projections()?.all_page_context().await?;
+        "getTimelinePages" => {
+            let pages = read_projections()?.timeline_pages().await?;
             json!({ "success": true, "pages": pages })
         }
         "getHighlightHistoryPage" => {
@@ -2166,7 +2150,7 @@ fn validate_desktop_bridge_fields(
         | "chooseDesktopDataFolder"
         | "getDirectoryInfo"
         | "getDirectorySize"
-        | "getAllPageContext"
+        | "getTimelinePages"
         | "getListTree"
         | "getRecycleBin"
         | "getSettings"
@@ -2392,6 +2376,7 @@ fn main() -> tauri::Result<()> {
     windows_startup::record("before Tauri build and webview creation");
     let app = builder
         .invoke_handler(tauri::generate_handler![
+            pairing_approval::fit_pairing_window,
             bridge_action,
             update_shell_settings,
             open_shell_path,
@@ -2582,7 +2567,7 @@ fn main() -> tauri::Result<()> {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
+            WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 api.prevent_close();
                 close_main_window(window.app_handle());
             }

@@ -157,5 +157,5 @@ async fn test_control_can_reset_and_seed_daemon_data() {
         other => panic!("expected invalid page seed result, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }

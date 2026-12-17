@@ -135,7 +135,23 @@ async fn page_context_batches_pages_notes_and_visible_list_memberships() {
     storage.save_page("page-a", &page).await.expect("page");
     let mut note = NoteEntity::new("note-a".to_string());
     note.note = Some("Context note".to_string());
+    note.excerpt = Some(serde_json::json!(["Highlighted text"]));
+    note.css_path = Some(serde_json::json!(["body"]));
     storage.save_note("note-a", &note).await.expect("note");
+    let mut second_page = PageEntity::new("page-b".to_string());
+    second_page.url = Some("https://example.com/b".to_string());
+    second_page.child_ids = vec!["note:deleted-note".to_string()];
+    storage
+        .save_page("page-b", &second_page)
+        .await
+        .expect("second page");
+    let mut deleted_note = NoteEntity::new("deleted-note".to_string());
+    deleted_note.deleted = true;
+    deleted_note.deleted_ts = Some(100);
+    storage
+        .save_note("deleted-note", &deleted_note)
+        .await
+        .expect("deleted note");
     let reading = ListEntity::new(
         "reading".to_string(),
         "Reading".to_string(),
@@ -156,8 +172,17 @@ async fn page_context_batches_pages_notes_and_visible_list_memberships() {
         .await
         .expect("deleted");
 
-    let pages = ReadProjections::new(storage)
-        .page_context(&["page-a".to_string(), "missing".to_string()])
+    let projections = ReadProjections::new(Storage::new(dir.path()));
+    let timeline = projections
+        .timeline_pages()
+        .await
+        .expect("Timeline projection");
+    let pages = projections
+        .page_context(&[
+            "page-a".to_string(),
+            "page-b".to_string(),
+            "missing".to_string(),
+        ])
         .await
         .expect("page context");
     let context = pages.get("page-a").expect("page-a context");
@@ -167,6 +192,41 @@ async fn page_context_batches_pages_notes_and_visible_list_memberships() {
     let page_json = serde_json::to_value(&context.page).expect("serialized page");
     assert!(page_json.get("childIds").is_none());
     assert!(page_json.get("parentIds").is_none());
+    for (slug, expected) in [("page-a", true), ("page-b", false)] {
+        assert_eq!(timeline[slug].has_highlight_notes, expected);
+        let context = serde_json::to_value(&pages[slug]).expect("serialized page context");
+        assert_eq!(context["hasHighlightNotes"], expected);
+    }
+}
+
+#[tokio::test]
+async fn timeline_pages_reports_corrupt_notes_after_a_valid_highlight() {
+    let dir = tempdir().expect("tempdir");
+    let writer = Storage::new(dir.path());
+    writer.ensure_layout("device-a").await.expect("layout");
+
+    let mut page = PageEntity::new("page-a".to_string());
+    page.url = Some("https://example.com/a".to_string());
+    page.child_ids = vec!["note:highlight".to_string(), "note:corrupt".to_string()];
+    writer.save_page("page-a", &page).await.expect("page");
+
+    let mut highlight = NoteEntity::new("highlight".to_string());
+    highlight.excerpt = Some(serde_json::json!(["Highlighted text"]));
+    highlight.css_path = Some(serde_json::json!(["main > p"]));
+    writer
+        .save_note("highlight", &highlight)
+        .await
+        .expect("highlight");
+    tokio::fs::write(dir.path().join("objects/notes/corrupt.json"), b"not JSON")
+        .await
+        .expect("corrupt note checkpoint");
+
+    let projections = ReadProjections::new(Storage::new(dir.path()));
+    let error = projections
+        .timeline_pages()
+        .await
+        .expect_err("a valid highlight must not hide a later corrupt note");
+    assert!(error.contains("could not load note corrupt:"), "{error}");
 }
 
 #[tokio::test]

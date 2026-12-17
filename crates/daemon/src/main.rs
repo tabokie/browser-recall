@@ -41,7 +41,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let handle = start_server(options).await?;
     println!("listening on {}", handle.port());
     tokio::signal::ctrl_c().await?;
-    handle.shutdown().await;
+    handle.shutdown().await?;
     Ok(())
 }
 

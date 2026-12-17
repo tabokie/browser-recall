@@ -1117,6 +1117,22 @@
     "message": "Browser Recall Desktop でペアリング リクエストを承認します。",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "閲覧アクティビティの記録を許可しますか？",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "$1（拡張機能 ID: $2）が、閲覧したページをローカルの Browser Recall ライブラリに記録できるようにします。記録はツールバーの Browser Recall ポップアップから一時停止できます。",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "拒否",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "記録を許可",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "@$1として",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "タグ付き",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "さらに古い履歴を読み込む",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "どのリストにも入っていない",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "複数日に訪問",

@@ -221,56 +221,59 @@ function requireArrayField(response, field, action) {
   return value;
 }
 
+function validatePageProjection(page, slug, action) {
+  if (!page || typeof page !== 'object' || Array.isArray(page)) {
+    throw new Error(`${action} response page ${slug} is missing page data`);
+  }
+  if (page.slug !== slug) {
+    throw new Error(
+      `${action} response page key ${slug} does not match slug ${String(page.slug)}`,
+    );
+  }
+  if (typeof page.url !== 'string' || !page.url) {
+    throw new Error(`${action} response page ${slug} has no URL`);
+  }
+  if (
+    !page.timestamps ||
+    typeof page.timestamps !== 'object' ||
+    Array.isArray(page.timestamps) ||
+    !Array.isArray(page.visitDates)
+  ) {
+    throw new Error(
+      `${action} response page ${slug} timestamps and visitDates have invalid shapes`,
+    );
+  }
+  if (
+    !Number.isSafeInteger(page.createdAt) ||
+    page.createdAt <= 0 ||
+    !page.visitDates.every(
+      (visitDate) => Number.isSafeInteger(visitDate) && visitDate > 0,
+    ) ||
+    !Object.entries(page.timestamps).every(
+      ([deviceId, timestamp]) =>
+        deviceId.length > 0 && Number.isSafeInteger(timestamp) && timestamp > 0,
+    )
+  ) {
+    throw new Error(
+      `${action} response page ${slug} has invalid canonical timestamps`,
+    );
+  }
+}
+
 function validatePageContexts(pages, action) {
   for (const [slug, context] of Object.entries(pages)) {
     if (!context || typeof context !== 'object' || Array.isArray(context)) {
       throw new Error(`${action} response page ${slug} must be an object`);
     }
-    if (
-      !context.page ||
-      typeof context.page !== 'object' ||
-      Array.isArray(context.page)
-    ) {
-      throw new Error(`${action} response page ${slug} is missing page data`);
+    validatePageProjection(context.page, slug, action);
+    if (typeof context.hasHighlightNotes !== 'boolean') {
+      throw new Error(
+        `${action} response page ${slug} has invalid highlight status`,
+      );
     }
     if (!Array.isArray(context.notes) || !Array.isArray(context.lists)) {
       throw new Error(
         `${action} response page ${slug} notes and lists must be arrays`,
-      );
-    }
-    if (context.page.slug !== slug) {
-      throw new Error(
-        `${action} response page key ${slug} does not match slug ${String(context.page.slug)}`,
-      );
-    }
-    if (typeof context.page.url !== 'string' || !context.page.url) {
-      throw new Error(`${action} response page ${slug} has no URL`);
-    }
-    if (
-      !context.page.timestamps ||
-      typeof context.page.timestamps !== 'object' ||
-      Array.isArray(context.page.timestamps) ||
-      !Array.isArray(context.page.visitDates)
-    ) {
-      throw new Error(
-        `${action} response page ${slug} timestamps and visitDates have invalid shapes`,
-      );
-    }
-    if (
-      !Number.isSafeInteger(context.page.createdAt) ||
-      context.page.createdAt <= 0 ||
-      !context.page.visitDates.every(
-        (visitDate) => Number.isSafeInteger(visitDate) && visitDate > 0,
-      ) ||
-      !Object.entries(context.page.timestamps).every(
-        ([deviceId, timestamp]) =>
-          deviceId.length > 0 &&
-          Number.isSafeInteger(timestamp) &&
-          timestamp > 0,
-      )
-    ) {
-      throw new Error(
-        `${action} response page ${slug} has invalid canonical timestamps`,
       );
     }
     for (const [noteIndex, note] of context.notes.entries()) {
@@ -382,12 +385,29 @@ export async function loadPageContext(slugs) {
   );
 }
 
-export async function loadAllPageContext() {
-  const resp = await sendAction({ action: 'getAllPageContext' });
-  return validatePageContexts(
-    requireObjectField(resp, 'pages', 'getAllPageContext'),
-    'getAllPageContext',
+export async function loadTimelinePages() {
+  const action = 'getTimelinePages';
+  const pages = requireObjectField(
+    await sendAction({ action }),
+    'pages',
+    action,
   );
+  for (const [slug, entry] of Object.entries(pages)) {
+    if (
+      !entry ||
+      !Array.isArray(entry.listSlugs) ||
+      entry.listSlugs.some(
+        (listSlug) => typeof listSlug !== 'string' || !listSlug,
+      ) ||
+      typeof entry.hasHighlightNotes !== 'boolean'
+    ) {
+      throw new Error(
+        `${action} response page ${slug} has invalid filter properties`,
+      );
+    }
+    validatePageProjection(entry.page, slug, action);
+  }
+  return pages;
 }
 
 function validateHighlightHistoryCursor(cursor, context) {

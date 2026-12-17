@@ -403,12 +403,14 @@ async function installDesktopBridgeMock(page, options = {}) {
       const cancelledHistorySearchIds = [];
       const searchHistoryInvocations = [];
       const loadHistoryBatchInvocations = [];
-      let resolveInitialHistoryBatch;
-      const initialHistoryBatchResponse = holdInitialHistoryBatch
-        ? new Promise((resolve) => {
-            resolveInitialHistoryBatch = resolve;
-          })
-        : null;
+      let heldHistoryBatch;
+      let releaseHeldHistoryBatch;
+      function holdNextHistoryBatch() {
+        heldHistoryBatch = new Promise((resolve) => {
+          releaseHeldHistoryBatch = resolve;
+        });
+      }
+      if (holdInitialHistoryBatch) holdNextHistoryBatch();
       const previewRuleInvocations = [];
       const bridgeActionInvocations = [];
       let reviewGeneration = 0;
@@ -585,6 +587,9 @@ async function installDesktopBridgeMock(page, options = {}) {
                       id.startsWith('snapshot:'),
                     ),
                   },
+                  hasHighlightNotes: notes.some(
+                    (note) => note.excerpt !== null,
+                  ),
                   notes,
                   lists,
                 },
@@ -965,11 +970,13 @@ async function installDesktopBridgeMock(page, options = {}) {
         loadHistoryBatchInvocationCount() {
           return loadHistoryBatchInvocations.length;
         },
-        releaseInitialHistoryBatch() {
-          if (!resolveInitialHistoryBatch) {
-            throw new Error('Initial history batch is not held');
+        holdNextHistoryBatch,
+        releaseHeldHistoryBatch(error) {
+          if (!releaseHeldHistoryBatch) {
+            throw new Error('No history batch is held');
           }
-          resolveInitialHistoryBatch();
+          releaseHeldHistoryBatch(error);
+          releaseHeldHistoryBatch = null;
         },
         reviewPresentations() {
           return clone(reviewPresentations);
@@ -1123,14 +1130,12 @@ async function installDesktopBridgeMock(page, options = {}) {
               success: true,
               ...historyFiles(request.includeSizes),
             };
-          case 'loadHistoryBatch':
+          case 'loadHistoryBatch': {
             loadHistoryBatchInvocations.push(clone(request.files || []));
-            if (
-              initialHistoryBatchResponse &&
-              loadHistoryBatchInvocations.length === 1
-            ) {
-              await initialHistoryBatchResponse;
-            }
+            const held = heldHistoryBatch;
+            heldHistoryBatch = null;
+            const error = held ? await held : undefined;
+            if (error) return { success: false, error };
             if (loadHistoryBatchDelayMs > 0) {
               await new Promise((resolve) =>
                 setTimeout(resolve, loadHistoryBatchDelayMs),
@@ -1140,6 +1145,7 @@ async function installDesktopBridgeMock(page, options = {}) {
               success: true,
               entries: loadHistoryBatch(request.files),
             };
+          }
           case 'searchNotes':
             return {
               success: true,
@@ -1275,11 +1281,23 @@ async function installDesktopBridgeMock(page, options = {}) {
             return { success: true, list: getListDisplay(request.listId) };
           case 'getPageContext':
             return { success: true, pages: getPageContext(request.slugs) };
-          case 'getAllPageContext': {
+          case 'getTimelinePages': {
             const slugs = [...stores.session.keys()]
               .filter((key) => key.startsWith('page:'))
               .map((key) => key.slice('page:'.length));
-            return { success: true, pages: getPageContext(slugs) };
+            const pages = Object.fromEntries(
+              Object.entries(getPageContext(slugs)).map(
+                ([slug, { page, lists, hasHighlightNotes }]) => [
+                  slug,
+                  {
+                    page,
+                    listSlugs: lists.map((list) => list.slug),
+                    hasHighlightNotes,
+                  },
+                ],
+              ),
+            );
+            return { success: true, pages };
           }
           case 'getHighlightHistoryPage': {
             if (highlightHistoryPageDelayMs > 0) {
@@ -1773,6 +1791,23 @@ async function expectNoHistorySearchDuringVisibilityRefresh(
       window.__desktopVisualHarness.searchHistoryInvocationCount(),
     ),
   ).toBe(expectedSearchCount);
+}
+
+async function holdNextTimelineHistoryBatch(page) {
+  await page.waitForFunction(() => {
+    const main = document.querySelector('.main');
+    const scroller = document.getElementById('relatedResults')._virtualScroller;
+    return (
+      scroller?._topLockFrames === 0 && main.scrollHeight > main.clientHeight
+    );
+  });
+  const scrollTop = await page.evaluate(() => {
+    window.__desktopVisualHarness.holdNextHistoryBatch();
+    const main = document.querySelector('.main');
+    main.scrollTop = main.scrollHeight;
+    return main.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
 }
 
 test.describe('desktop visual regression', () => {
@@ -2726,7 +2761,7 @@ test.describe('desktop visual regression', () => {
       const loadingWidth = await measureMainWidth();
 
       await page.evaluate(() =>
-        window.__desktopVisualHarness.releaseInitialHistoryBatch(),
+        window.__desktopVisualHarness.releaseHeldHistoryBatch(),
       );
       await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
       await expect(page.locator('#relatedResults .result-row')).not.toHaveCount(
@@ -7364,6 +7399,593 @@ test.describe('desktop visual regression', () => {
     });
   });
 
+  test('Timeline filters pages without list membership and follows pin changes @webkit', async ({
+    page,
+  }) => {
+    const visitedAt = Date.parse('2026-01-15T12:00:00Z');
+    const pages = [
+      'pinned',
+      'liked',
+      'snapshot',
+      'system-only',
+      'history-only',
+    ].map((name) => {
+      const url = `https://list-membership-filter.example/${name}`;
+      return {
+        name,
+        url,
+        slug: generateSlugFromUrl(url),
+        title: `List membership ${name}`,
+      };
+    });
+    const [pinned, liked, snapshot, systemOnly] = pages;
+    const research = listKey('research');
+    const systemList = listKey('system/example');
+    const extraSession = {
+      exploreFilterState: {
+        devices: {},
+        hasHighlights: null,
+        hasSnapshots: null,
+        liked: null,
+        tagged: null,
+        visitedMultipleTimes: null,
+      },
+      [research]: {
+        slug: 'research',
+        name: 'Research',
+        pins: [{ id: pageKey(pinned.slug), pinnedAt: visitedAt }],
+      },
+      [systemList]: { slug: 'system/example', name: 'System list', pins: [] },
+    };
+    for (const [record, properties] of [
+      [pinned, { parentIds: [research] }],
+      [liked, { likes: 1 }],
+      [snapshot, { childIds: ['snapshot:list-membership-filter-snapshot'] }],
+      [systemOnly, { parentIds: [systemList] }],
+    ]) {
+      extraSession[pageKey(record.slug)] = {
+        slug: record.slug,
+        url: record.url,
+        title: record.title,
+        childIds: [],
+        parentIds: [],
+        timestamps: { 'device-a': visitedAt },
+        createdAt: visitedAt,
+        visitDates: [20260115],
+        ...properties,
+      };
+    }
+    const history = pages.map(({ url, title }) => ({
+      url,
+      title,
+      timestamp: visitedAt,
+      deviceId: 'device-a',
+    }));
+
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        extraSession,
+        historyEntries: [],
+        historyEntriesByDate: { '2026-01-15': history },
+      });
+      const results = page.locator('#relatedResults');
+      const rows = results.locator('.result-row');
+      const rowFor = ({ url }) =>
+        results.locator(`.result-row[data-url="${url}"]`);
+      const noList = page.getByRole('checkbox', {
+        name: 'Not in any list',
+        exact: true,
+      });
+      await expect(rows).toHaveCount(pages.length);
+      await page.locator('#filterToggleBtn').click();
+      await expect(noList).not.toBeChecked();
+      await noList.check();
+      await expect(rows).toHaveCount(pages.length - 1);
+      await expect(rowFor(pinned)).toHaveCount(0);
+      for (const candidate of pages.slice(1)) {
+        await expect(rowFor(candidate)).toBeVisible();
+      }
+
+      await commitDesktopSearch(page, 'List membership');
+      await expect(results).toHaveAttribute(
+        'data-search-count',
+        String(pages.length - 1),
+      );
+      await expect(page.locator('#contentSearchSpinner')).toBeHidden();
+
+      for (const [action, expectedCount] of [
+        ['addListPins', pages.length - 2],
+        ['removeListPins', pages.length - 1],
+      ]) {
+        await page.evaluate(
+          async ({ action, url }) => {
+            const result = await window.__TAURI__.core.invoke('bridge_action', {
+              request: { action, listId: 'reading', urls: [url] },
+            });
+            if (!result.success) throw new Error(result.error);
+            window.__desktopVisualHarness.emitRuntimeMessage({
+              action: 'mutation',
+              type: 'pins',
+              listId: 'reading',
+              urls: [url],
+            });
+          },
+          { action, url: liked.url },
+        );
+        await expect(results).toHaveAttribute(
+          'data-search-count',
+          String(expectedCount),
+        );
+      }
+      expect(
+        await page.evaluate(() =>
+          window.__desktopVisualHarness.searchHistoryInvocationCount(),
+        ),
+      ).toBe(1);
+
+      await page.locator('.sidebar-item[data-list-id="research"]').click();
+      await expect(rowFor(pinned)).toBeVisible();
+      await expect(noList).toHaveCount(0);
+      await page.locator('#exploreBtn').click();
+      await expect(noList).toBeChecked();
+      await page.locator('#filterClearBtn').click();
+      await expect(noList).not.toBeChecked();
+      await expect(rowFor(pinned)).toBeVisible();
+    });
+  });
+
+  test('Not in any list finds history-only pages beyond an in-flight Timeline batch', async ({
+    page,
+  }) => {
+    const historyOnlyUrl = 'https://example.com/older-unlisted-visit';
+    const recentDay = todayKey();
+    const dayMs = 86_400_000;
+    const recentNoon = Date.parse(`${recentDay}T12:00:00Z`);
+    const [previousDay, olderDay] = [1, 2].map((days) =>
+      new Date(recentNoon - days * dayMs).toISOString().slice(0, 10),
+    );
+    const historyEntries = Array.from({ length: 80 }, (_, index) => ({
+      url: `https://example.com/recent-list-member-${index}`,
+      title: `Recent list member ${index}`,
+      timestamp: recentNoon - index * 1000,
+    }));
+    const extraSession = Object.fromEntries(
+      historyEntries.map(({ url, title, timestamp }) => {
+        const slug = generateSlugFromUrl(url);
+        return [
+          pageKey(slug),
+          {
+            slug,
+            url,
+            title,
+            parentIds: [listKey('research')],
+            childIds: [],
+            timestamps: { 'device-a': timestamp },
+            createdAt: timestamp,
+            visitDates: [visitDateInt(recentDay)],
+          },
+        ];
+      }),
+    );
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        historyFileBatch: 1,
+        historyEntries,
+        historyEntriesByDate: {
+          [previousDay]: [
+            { ...historyEntries[0], timestamp: recentNoon - dayMs },
+          ],
+          [olderDay]: [
+            {
+              url: historyOnlyUrl,
+              title: 'Older unlisted visit',
+              timestamp: recentNoon - 2 * dayMs,
+            },
+          ],
+        },
+        extraSession,
+      });
+      const pinnedRow = page.getByText('Recent list member 0', { exact: true });
+      const olderRow = page.locator(
+        `.result-row[data-url="${historyOnlyUrl}"]`,
+      );
+      await expect(pinnedRow).toBeVisible();
+      await expect(olderRow).toHaveCount(0);
+      await holdNextTimelineHistoryBatch(page);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            window.__desktopVisualHarness.loadHistoryBatchInvocationCount(),
+          ),
+        )
+        .toBe(2);
+      await page.locator('#filterToggleBtn').click();
+      await page
+        .getByRole('checkbox', { name: 'Not in any list', exact: true })
+        .check();
+      await page.waitForFunction(() =>
+        window.__desktopVisualHarness
+          .bridgeActionInvocations()
+          .some(({ action }) => action === 'getTimelinePages'),
+      );
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-searching',
+        'true',
+      );
+      await page.evaluate(() =>
+        window.__desktopVisualHarness.releaseHeldHistoryBatch(),
+      );
+      await expect(olderRow).toBeVisible();
+      await expect(pinnedRow).toHaveCount(0);
+    });
+  });
+
+  test('Not in any list ignores scrolls while its Timeline projection is pending @webkit', async ({
+    page,
+  }) => {
+    const recentDay = todayKey();
+    const recent = Date.parse(`${recentDay}T12:00:00Z`);
+    const older = recent - 86_400_000;
+    const olderDay = new Date(older).toISOString().slice(0, 10);
+    const listed = {
+      url: 'https://example.com/older-list-member',
+      title: 'Older list member',
+      timestamp: older,
+    };
+    const slug = generateSlugFromUrl(listed.url);
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        historyFileBatch: 1,
+        historyEntries: Array.from({ length: 80 }, (_, index) => ({
+          url: `https://example.com/unlisted-${index}`,
+          title: `Unlisted visit ${index}`,
+          timestamp: recent - index * 1000,
+        })),
+        historyEntriesByDate: { [olderDay]: [listed] },
+        extraSession: {
+          [pageKey(slug)]: {
+            slug,
+            url: listed.url,
+            title: listed.title,
+            parentIds: [listKey('research')],
+            childIds: [],
+            timestamps: { 'device-a': older },
+            visitDates: [visitDateInt(olderDay)],
+            createdAt: older,
+          },
+        },
+      });
+      await page.evaluate(() => {
+        const invoke = window.__TAURI__.core.invoke;
+        const held = new Promise((resolve) => {
+          window.releaseTimelineProjection = resolve;
+        });
+        window.__TAURI__.core.invoke = async (command, payload) => {
+          const response = await invoke(command, payload);
+          if (
+            command === 'bridge_action' &&
+            payload.request?.action === 'getTimelinePages'
+          ) {
+            await held;
+          }
+          return response;
+        };
+      });
+      await page.locator('#filterToggleBtn').click();
+      await page.getByRole('checkbox', { name: 'Not in any list' }).check();
+      await page.waitForFunction(() =>
+        window.__desktopVisualHarness
+          .bridgeActionInvocations()
+          .some(({ action }) => action === 'getTimelinePages'),
+      );
+      await holdNextTimelineHistoryBatch(page);
+      await page.evaluate(async () => {
+        const flushScroll = () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        await flushScroll();
+        window.releaseTimelineProjection();
+        await flushScroll();
+        window.__desktopVisualHarness.releaseHeldHistoryBatch();
+      });
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-searching',
+        'true',
+      );
+      const urls = await page
+        .locator('#relatedResults')
+        .evaluate((results) =>
+          results._virtualScroller._fullData.map(({ url }) => url),
+        );
+      expect(urls).toHaveLength(80);
+      expect(urls).not.toContain(listed.url);
+    });
+  });
+
+  for (const property of [
+    'Has highlights',
+    'Has snapshots',
+    'Liked',
+    'Tagged',
+  ]) {
+    test(`Not in any list skips older history when combined with ${property} @webkit`, async ({
+      page,
+    }) => {
+      const recent = Date.parse(`${todayKey()}T12:00:00Z`);
+      const older = recent - 86_400_000;
+      const olderDay = new Date(older).toISOString().slice(0, 10);
+      await serveDesktopUi(async (desktopUrl) => {
+        await openDesktopUi(page, desktopUrl, {
+          historyFileBatch: 1,
+          historyEntries: [
+            {
+              url: 'https://example.com/recent',
+              title: 'Recent visit',
+              timestamp: recent,
+            },
+          ],
+          historyEntriesByDate: {
+            [olderDay]: [
+              {
+                url: 'https://example.com/older',
+                title: 'Older visit',
+                timestamp: older,
+              },
+            ],
+          },
+        });
+        const panel = page.locator('#filterPanel');
+        await page.locator('#filterToggleBtn').click();
+        await panel
+          .getByRole('checkbox', { name: property, exact: true })
+          .check();
+        await panel.getByRole('checkbox', { name: 'Not in any list' }).check();
+        await expect(page.locator('html')).not.toHaveAttribute(
+          'data-searching',
+          'true',
+        );
+        await expect(page.locator('#relatedResults')).toHaveText('No results');
+        await expect(
+          page.getByRole('button', { name: 'Load older history' }),
+        ).toBeHidden();
+        expect(
+          await page.evaluate(() =>
+            window.__desktopVisualHarness.loadHistoryBatchInvocationCount(),
+          ),
+        ).toBe(1);
+      });
+    });
+  }
+
+  test('Not in any list fills a short Timeline with older matches @webkit', async ({
+    page,
+  }) => {
+    const recent = Date.parse(`${todayKey()}T12:00:00Z`);
+    const older = recent - 86_400_000;
+    const olderDay = new Date(older).toISOString().slice(0, 10);
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        historyFileBatch: 1,
+        historyEntries: [
+          {
+            url: 'https://example.com/recent',
+            title: 'Recent unlisted visit',
+            timestamp: recent,
+          },
+        ],
+        historyEntriesByDate: {
+          [olderDay]: [
+            {
+              url: 'https://example.com/older',
+              title: 'Older unlisted visit',
+              timestamp: older,
+            },
+          ],
+        },
+      });
+      await expect(page.getByText('Recent unlisted visit')).toBeVisible();
+      await expect(page.getByText('Older unlisted visit')).toHaveCount(0);
+      await page.locator('#filterToggleBtn').click();
+      await page.getByRole('checkbox', { name: 'Not in any list' }).check();
+      await expect(page.getByText('Older unlisted visit')).toBeVisible();
+    });
+  });
+
+  test('Not in any list can load older matches after Timeline stops scrolling @webkit', async ({
+    page,
+  }) => {
+    const recent = Date.parse(`${todayKey()}T12:00:00Z`);
+    const older = recent - 86_400_000;
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        historyFileBatch: 1,
+        historyEntries: Array.from({ length: 14 }, (_, index) => ({
+          url: `https://example.com/recent-${index}`,
+          title: `Recent visit ${index}`,
+          timestamp: recent - index * 1000,
+        })),
+        historyEntriesByDate: {
+          [new Date(older).toISOString().slice(0, 10)]: [
+            {
+              url: 'https://example.com/older',
+              title: 'Older match',
+              timestamp: older,
+            },
+          ],
+        },
+      });
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.locator('#filterToggleBtn').click();
+      await page.getByRole('checkbox', { name: 'Not in any list' }).check();
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-searching',
+        'true',
+      );
+      await expect(page.getByText('Older match')).toHaveCount(0);
+      const pageProjectionReads = () =>
+        page.evaluate(
+          () =>
+            window.__desktopVisualHarness
+              .bridgeActionInvocations()
+              .filter(({ action }) => action === 'getTimelinePages').length,
+        );
+      await page.setViewportSize({ width: 1280, height: 1400 });
+      await page.waitForFunction(() => {
+        const main = document.querySelector('.main');
+        return (
+          main.clientHeight > 1200 && main.scrollHeight === main.clientHeight
+        );
+      });
+      const initialReads = await pageProjectionReads();
+      expect(initialReads).toBe(1);
+      const loadOlder = page.getByRole('button', {
+        name: 'Load older history',
+      });
+      await loadOlder.click();
+      await expect(page.getByText('Older match')).toBeVisible();
+      await expect(loadOlder).toBeHidden();
+      expect(await pageProjectionReads()).toBe(initialReads);
+    });
+  });
+
+  test('Not in any list counts distinct history-only visit days @webkit', async ({
+    page,
+  }) => {
+    const recent = Date.parse(`${todayKey()}T12:00:00Z`);
+    const older = recent - 86_400_000;
+    const olderDay = new Date(older).toISOString().slice(0, 10);
+    const repeat = {
+      url: 'https://example.com/repeat',
+      title: 'Visited on two days',
+    };
+    const overnight = {
+      url: 'https://example.com/overnight',
+      title: 'Left on a second day',
+    };
+    await serveDesktopUi(async (desktopUrl) => {
+      await openDesktopUi(page, desktopUrl, {
+        historyFileBatch: 1,
+        historyEntries: [
+          { ...repeat, timestamp: recent },
+          { ...overnight, timestamp: recent, action: 'leave_page' },
+        ],
+        historyEntriesByDate: {
+          [olderDay]: [
+            { ...repeat, timestamp: older },
+            { ...overnight, timestamp: older },
+          ],
+        },
+      });
+      await page.locator('#filterToggleBtn').click();
+      await page.getByRole('checkbox', { name: 'Not in any list' }).check();
+      await page
+        .getByRole('checkbox', { name: 'Visited on multiple days' })
+        .check();
+      await expect(page.getByText(repeat.title)).toBeVisible();
+      await expect(page.getByText(overnight.title)).toHaveCount(0);
+
+      await commitDesktopSearch(page, 'day');
+      await expect(page.locator('#relatedResults')).toHaveAttribute(
+        'data-search-count',
+        '1',
+      );
+      await expect(page.getByText(repeat.title)).toBeVisible();
+    });
+  });
+
+  for (const scenario of [
+    { action: 'clear the filter' },
+    { action: 'clear the filter', batchError: 'Older history read failed' },
+    { action: 'switch to a list' },
+  ]) {
+    const { action, batchError } = scenario;
+    const outcome = batchError ? ' when the batch fails' : '';
+    test(`Timeline can ${action} while filtered history is loading${outcome} @webkit`, async ({
+      page,
+    }) => {
+      const recent = Date.parse(`${todayKey()}T12:00:00Z`);
+      const older = recent - 86_400_000;
+      const olderDay = new Date(older).toISOString().slice(0, 10);
+      const olderPage = {
+        url: 'https://example.com/held-history',
+        title: 'Visit from the held batch',
+        timestamp: older,
+      };
+      const listedPage = {
+        url: 'https://example.com/listed-visit',
+        title: 'Visit already in Research',
+        timestamp: recent,
+      };
+      const listedSlug = generateSlugFromUrl(listedPage.url);
+      await serveDesktopUi(async (desktopUrl) => {
+        await openDesktopUi(page, desktopUrl, {
+          historyFileBatch: 1,
+          historyEntries: [
+            listedPage,
+            ...Array.from({ length: 80 }, (_, i) => ({
+              url: `https://example.com/current-${i}`,
+              title: `Current visit ${i}`,
+              timestamp: recent - (i + 1) * 1000,
+            })),
+          ],
+          historyEntriesByDate: { [olderDay]: [olderPage] },
+          extraSession: {
+            [pageKey(listedSlug)]: {
+              slug: listedSlug,
+              url: listedPage.url,
+              title: listedPage.title,
+              parentIds: [listKey('research')],
+            },
+          },
+        });
+        const listedRow = page.getByText(listedPage.title, { exact: true });
+        await expect(listedRow).toBeVisible();
+        await page.locator('#filterToggleBtn').click();
+        await page.getByRole('checkbox', { name: 'Not in any list' }).check();
+        const html = page.locator('html');
+        await expect(
+          page.getByText('Current visit 0', { exact: true }),
+        ).toBeVisible();
+        await expect(html).not.toHaveAttribute('data-searching', 'true');
+        await expect(listedRow).toHaveCount(0);
+        await holdNextTimelineHistoryBatch(page);
+        await expect(html).toHaveAttribute('data-searching', 'true');
+        if (action === 'clear the filter') {
+          await page.locator('#filterClearBtn').click();
+          await expect(listedRow).toBeVisible();
+        } else {
+          await page.locator('.sidebar-item[data-list-id="research"]').click();
+          await expect(page.locator('#mainTitle')).toHaveText('Research');
+          await expect(html).not.toHaveAttribute('data-searching', 'true');
+        }
+        await page.evaluate(
+          (error) =>
+            window.__desktopVisualHarness.releaseHeldHistoryBatch(error),
+          batchError,
+        );
+        await expect(html).not.toHaveAttribute('data-searching', 'true');
+        if (batchError) {
+          await expect(page.locator('#errorBubble')).toContainText(batchError);
+          await expect(listedRow).toBeVisible();
+        } else if (action === 'clear the filter') {
+          await expect
+            .poll(() =>
+              page.evaluate(
+                (url) =>
+                  document
+                    .getElementById('relatedResults')
+                    ._virtualScroller._fullData.filter((row) => row.url === url)
+                    .length,
+                olderPage.url,
+              ),
+            )
+            .toBe(1);
+        }
+      });
+    });
+  }
+
   test('desktop search starts only when Enter commits the draft query', async ({
     page,
   }) => {
@@ -8343,7 +8965,7 @@ test.describe('desktop visual regression', () => {
     });
   });
 
-  test('main scrollbar hides after idle and reveals only over scrollbar area', async ({
+  test('Timeline vertical scrollbars hide while idle even with focused controls @webkit', async ({
     page,
   }) => {
     const now = Date.now();
@@ -8353,12 +8975,24 @@ test.describe('desktop visual regression', () => {
       timestamp: now - i * 1000,
       deviceId: 'device-a',
     }));
+    const lists = Array.from({ length: 40 }, (_, i) => ({
+      slug: `scrollbar-list-${i}`,
+      name: `Scrollbar list ${i}`,
+      pins: [],
+    }));
+    const extraSession = Object.fromEntries(
+      lists.map((list) => [listKey(list.slug), list]),
+    );
+    extraSession['manifest:list-order'] = {
+      tree: lists.map((list) => ({ id: listKey(list.slug), children: [] })),
+    };
     await serveDesktopUi(async (desktopUrl) => {
       await openDesktopUi(page, desktopUrl, {
         setupComplete: true,
         colorScheme: 'amber',
         historyFileBatch: 1,
         historyEntries,
+        extraSession,
       });
       await page.waitForFunction(
         () => document.querySelectorAll('.result-row').length > 0,
@@ -8367,11 +9001,36 @@ test.describe('desktop visual regression', () => {
       const main = page.locator('.main');
       const mainBox = await main.boundingBox();
       expect(mainBox).not.toBeNull();
-      const thumbColor = () =>
-        main.evaluate(
-          (el) =>
-            getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor,
-        );
+      const thumbIsHidden = (scroller) =>
+        scroller.evaluate((el) => {
+          const transparent = 'rgba(0, 0, 0, 0)';
+          const color = getComputedStyle(el).scrollbarColor;
+          if (color && color !== 'auto') {
+            return color === `${transparent} ${transparent}`;
+          }
+          return (
+            getComputedStyle(el, '::-webkit-scrollbar-thumb')
+              .backgroundColor === transparent
+          );
+        });
+
+      const sidebar = page.locator('.sidebar-content');
+      await expect
+        .poll(() => sidebar.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeGreaterThan(0);
+      const firstList = sidebar.locator('.sidebar-item').first();
+      await firstList.focus();
+      await expect(firstList).toBeFocused();
+      expect(await thumbIsHidden(sidebar)).toBe(true);
+      await firstList.hover();
+      await expect.poll(() => thumbIsHidden(sidebar)).toBe(false);
+      await page.mouse.move(0, 0);
+      await expect.poll(() => thumbIsHidden(sidebar)).toBe(true);
+
+      const search = page.locator('#searchDraftInput');
+      await search.focus();
+      await expect(search).toBeFocused();
+      expect(await thumbIsHidden(main)).toBe(true);
 
       await page.mouse.move(mainBox.x + mainBox.width / 2, mainBox.y + 160);
       await page.mouse.wheel(0, 480);
@@ -8386,16 +9045,17 @@ test.describe('desktop visual regression', () => {
         )
         .toBe(false);
 
-      await expect.poll(thumbColor).toBe('rgba(0, 0, 0, 0)');
+      await expect(search).toBeFocused();
+      expect(await thumbIsHidden(main)).toBe(true);
 
       await page.mouse.move(mainBox.x + mainBox.width / 2, mainBox.y + 220);
-      await expect.poll(thumbColor).toBe('rgba(0, 0, 0, 0)');
+      await expect.poll(() => thumbIsHidden(main)).toBe(true);
 
-      await page.mouse.move(mainBox.x + mainBox.width - 2, mainBox.y + 220);
-      await expect.poll(thumbColor).not.toBe('rgba(0, 0, 0, 0)');
+      await page.mouse.move(mainBox.x + mainBox.width - 11, mainBox.y + 220);
+      await expect.poll(() => thumbIsHidden(main)).toBe(false);
 
       await page.mouse.move(mainBox.x + mainBox.width / 2, mainBox.y + 220);
-      await expect.poll(thumbColor).toBe('rgba(0, 0, 0, 0)');
+      await expect.poll(() => thumbIsHidden(main)).toBe(true);
     });
   });
 
@@ -9259,6 +9919,19 @@ test.describe('desktop visual regression', () => {
         });
         const chart = page.locator('#relatedChartBars');
         await expect(chart).toBeVisible();
+        const thumbColor = () =>
+          chart.evaluate(
+            (el) =>
+              getComputedStyle(el, '::-webkit-scrollbar-thumb').backgroundColor,
+          );
+        // Opening Timeline scrolls the chart to the newest dates automatically.
+        await expect
+          .poll(() => chart.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0);
+        expect(await thumbColor()).toBe('rgba(0, 0, 0, 0)');
+        await chart.hover();
+        await expect.poll(thumbColor).not.toBe('rgba(0, 0, 0, 0)');
+
         const selectedBar = chart.locator(
           '.chart-bar-group[data-date="2026-10-28"] .chart-bar',
         );
@@ -9298,6 +9971,8 @@ test.describe('desktop visual regression', () => {
           await expect(page.locator('#relatedResults')).toHaveText(rowsBefore);
           await expect(page.locator('.chart-select-band')).toHaveCount(0);
         }
+        await page.mouse.move(0, 0);
+        await expect.poll(thumbColor).toBe('rgba(0, 0, 0, 0)');
       });
     } finally {
       await browser.close();

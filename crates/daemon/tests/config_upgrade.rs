@@ -124,7 +124,7 @@ async fn every_missing_configuration_field_gets_a_persisted_default_and_keeps_ot
                 server.snapshot().await.service_state,
                 ServiceState::Running
             ));
-            server.shutdown().await;
+            server.shutdown().await.expect("shutdown daemon");
         }
     }
 }

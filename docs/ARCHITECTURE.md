@@ -207,8 +207,9 @@ establish native readiness.
 A daemon startup failure leaves a visible error with Resume after storage repair.
 Concurrent starts share one attempt; reads never start another daemon. Errors
 reach callers, and locks remain usable after a thread panic.
-Desktop quit waits for accepted connector commands and pending checkpoints
-before exiting. The same drain also prepares the daemon for a desktop update.
+Desktop quit and updates share the daemon shutdown path. Shutdown cancels pending
+pairing approvals and interrupts blocked socket writes while accepted commands
+finish. The daemon flushes pending checkpoints and returns the result to its caller.
 
 The empty Timeline links to bookmark import, Sample Library, and browser setup.
 The Sample Library command groups a list, a highlight, and an offline page in
@@ -325,6 +326,12 @@ and `browserProfile` even when null. Status supplies device/state/message-size
 limits. Wrapper extensions are allowed; changes to required fields or meaning need
 a protocol version change.
 
+The desktop displays one approval window per pending browser pairing request.
+The daemon cancels that approval on timeout, browser disconnect, or shutdown.
+The desktop dismisses the window when the approval finishes or is canceled.
+The pairing window uses the desktop Language setting and sizes itself after
+rendering the translated prompt.
+
 ### Popup and editors
 
 Toolbar opens resolve the original page and fetch a complete daemon summary.
@@ -439,10 +446,18 @@ Note search includes accepted edits awaiting checkpoints. Only desktop can reque
 full history; popup reads stay page-scoped.
 
 Filters use device directories and page properties. Multi-day membership comes
-from `visitDates`. Tagged matches a like, a saved snapshot, or membership in a
-visible list. In list view, membership in the open list is excluded from Tagged.
-Pin notifications reapply Tagged to the current results and preserve the reading
-position. Page reads in flight retry if a pin change makes their memberships stale.
+from `visitDates` or distinct dates of loaded `visit_page` events for a page
+without a checkpoint. **Has highlights** uses the daemon's live highlight status
+with and without a keyword. Tagged matches a like, a saved snapshot, or membership
+in a visible list. In list view, membership in the open list is excluded from Tagged.
+Timeline's **Not in any list** filter matches pages with no live user list
+membership. Timeline reads a compact page projection once per filter run and
+advances a cursor through loaded history batches for pages without checkpoints.
+A short filtered Timeline loads older history when visits alone can match the
+selected filters. **Load older history** also works when the window grows and
+scrolling is unavailable. List and pin notifications reapply list membership
+filters and preserve the reading position.
+Page reads in flight retry when list membership changes.
 
 Keyword rules match titles case-insensitively with exactly `{ pattern }`.
 Function-rule previews may inspect supplied page data, but previews are never

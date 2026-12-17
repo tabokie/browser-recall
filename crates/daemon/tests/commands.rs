@@ -99,16 +99,6 @@ async fn load_page_snapshot_payload(
         .collect()
 }
 
-async fn load_all_pages_payload(storage: &Storage) -> Result<serde_json::Value, String> {
-    let pages = ReadProjections::new(storage.clone())
-        .all_page_context()
-        .await?
-        .into_iter()
-        .map(|(slug, context)| (slug, context.page))
-        .collect::<BTreeMap<_, _>>();
-    serde_json::to_value(pages).map_err(|error| error.to_string())
-}
-
 async fn read_log_files(log_dir: &Path) -> Vec<String> {
     let mut entries = tokio::fs::read_dir(log_dir).await.expect("log dir exists");
     let mut logs = Vec::new();
@@ -1512,13 +1502,15 @@ async fn command_workflow_combines_bookmark_import_bulk_pins_restore_and_relatio
         .expect("second bulk page exists");
     assert_eq!(bulk_b_page.title.as_deref(), Some("Provided Bulk Title"));
 
-    let pages_payload = load_all_pages_payload(&storage)
+    let projections = ReadProjections::new(storage.clone());
+    let timeline = projections
+        .timeline_pages()
         .await
-        .expect("load all pages payload");
-    assert!(pages_payload
-        .as_object()
-        .expect("pages payload is object")
-        .contains_key(&bulk_a_slug));
+        .expect("read Timeline pages");
+    assert_eq!(
+        timeline[&bulk_a_slug].list_slugs,
+        std::slice::from_ref(&research_id)
+    );
 
     let relations = page_relations_payload(&storage, "https://example.com/bulk-a")
         .await
@@ -1583,6 +1575,19 @@ async fn command_workflow_combines_bookmark_import_bulk_pins_restore_and_relatio
         Some("Existing")
     );
 
+    let keep_list = save_list_meta(&storage, "device-a", &serde_json::json!({"name": "Keep"}))
+        .await
+        .expect("create remaining list");
+    let keep_id = keep_list["listId"].as_str().expect("remaining list ID");
+    let bookmark_url = "https://example.com/bookmark-a";
+    let bookmark_slug = generate_slug_from_url(bookmark_url).expect("bookmark slug");
+    add_list_pins(
+        &storage,
+        "device-a",
+        &serde_json::json!({ "listId": keep_id, "urls": [bookmark_url] }),
+    )
+    .await
+    .expect("retain bookmark in another list");
     let deleted = delete_list(&storage, "device-a", &research_id)
         .await
         .expect("delete list command");
@@ -1599,6 +1604,11 @@ async fn command_workflow_combines_bookmark_import_bulk_pins_restore_and_relatio
             .any(|value| value.as_str() == Some("https://example.com/bulk-a")),
         "delete_list should return affected page URLs for badge refresh"
     );
+    let timeline = projections
+        .timeline_pages()
+        .await
+        .expect("read Timeline after list deletion");
+    assert_eq!(timeline[&bookmark_slug].list_slugs, [keep_id]);
     restore_list(&storage, "device-a", &research_id)
         .await
         .expect("restore list command");
@@ -1608,6 +1618,13 @@ async fn command_workflow_combines_bookmark_import_bulk_pins_restore_and_relatio
         .expect("load restored list")
         .expect("restored list exists");
     assert!(!restored_research.deleted);
+    let timeline = projections
+        .timeline_pages()
+        .await
+        .expect("read Timeline after list restore");
+    let memberships = &timeline[&bookmark_slug].list_slugs;
+    assert_eq!(memberships.len(), 2);
+    assert!(memberships.contains(&research_id));
 
     let snapshot_ts = 1_710_001_000_200;
     storage

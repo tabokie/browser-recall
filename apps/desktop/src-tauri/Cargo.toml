@@ -53,3 +53,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["NSA
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
+
+[[test]]
+name = "native_pairing_approval"
+harness = false
+required-features = ["no-tray"]

@@ -24,6 +24,8 @@ unit-test growth requires a justified exception with `ALLOW_UNIT_TEST_GROWTH=1`.
 - Fix clocks and calendar dates when timestamps affect grouping or layout.
 - Gate asynchronous responses when checking intermediate states, such as the first
   page of results. Wait for conditions or named transitions instead of sleeping.
+- When testing a view change during an in-flight request, hold the old request
+  and assert the new view before releasing it.
 - Keep real motion, including unrelated finite and infinite animations, in
   navigation regression coverage.
 - After assigning `scrollTop`, read the resulting value: the browser may clamp the
@@ -102,13 +104,14 @@ permissions.
 Test changes to macOS security-scoped file access in App Sandbox. Verify that
 the app releases each grant after its last use, including on error or early return.
 
-| Check                                                          | Command or entry point                                                                   | Session requirement                          |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Startup recovery, tray, focus, five reopen cycles, saved frame | `npm run test:desktop-native`                                                            | Disposable account                           |
-| Hidden frame restoration with an inset content view            | `cargo test --locked --release -p browser-recall-native-tests --test macos_window_frame` | No Browser Recall tray item                  |
-| Finder selection of snapshot HTML and optional Markdown        | `cargo test --locked -p browser-recall-desktop --test snapshot_open -- --ignored`        | Desktop session; no Browser Recall tray item |
-| Review presentation gates                                      | `tests/smoke/macos-review-presentation.mjs`                                              | No-tray probe; never shows StoreKit dialog   |
-| Documentation registration and URL activation                  | `tests/smoke/macos-documentation-url-routing.mjs`                                        | Verified no-tray build                       |
+| Check                                                          | Command or entry point                                                                            | Session requirement                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Startup recovery, tray, focus, five reopen cycles, saved frame | `npm run test:desktop-native`                                                                     | Disposable account                           |
+| Hidden frame restoration with an inset content view            | `cargo test --locked --release -p browser-recall-native-tests --test macos_window_frame`          | No Browser Recall tray item                  |
+| Finder selection of snapshot HTML and optional Markdown        | `cargo test --locked -p browser-recall-desktop --test snapshot_open -- --ignored`                 | Desktop session; no Browser Recall tray item |
+| Pairing approval language, sizing, expiry, retry, and close    | `cargo test --locked -p browser-recall-desktop --features no-tray --test native_pairing_approval` | Standalone harness with no tray item         |
+| Review presentation gates                                      | `tests/smoke/macos-review-presentation.mjs`                                                       | No-tray probe; never shows StoreKit dialog   |
+| Documentation registration and URL activation                  | `tests/smoke/macos-documentation-url-routing.mjs`                                                 | Verified no-tray build                       |
 
 Native click coordinates come from the Accessibility window frame; Quartz bounds
 are for screenshots. Keep error controls below the titlebar drag region.
@@ -167,9 +170,11 @@ After building signed release packages, run
 `BROWSER_RECALL_ISOLATED_WINDOWS_SESSION=1` for the matching platform.
 
 The scenario builds version 0.0.1 with a local update endpoint, installs the signed
-package through **Update and restart**, and verifies a new process. Collection,
-configuration, pairing, and accepted edits must survive; the connector must
-reconnect and write after relaunch. Production builds retain the HTTPS endpoint.
+package through **Update and restart**, and verifies a new process while a
+connector leaves a large snapshot response unread. The old socket must close
+mid-response. Collection, configuration, pairing, and accepted edits must
+survive, and the connector must reconnect and write after relaunch. Production
+builds retain the HTTPS endpoint.
 A dedicated `BROWSER_RECALL_PORTS` value prevents personal extensions discovering
 the test daemon.
 

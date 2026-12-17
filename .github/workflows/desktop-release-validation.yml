@@ -181,6 +181,9 @@ jobs:
           BROWSER_RECALL_ISOLATED_MACOS_SESSION: '1'
           BROWSER_RECALL_ISOLATED_WINDOWS_SESSION: '1'
 
+      - name: Verify native pairing approval, language, and sizing
+        run: cargo test --locked --release -p browser-recall-desktop --features no-tray --test native_pairing_approval
+
       - name: Exercise native startup and tray lifecycle
         if: matrix.platform == 'macos' && matrix.arch == 'arm64'
         env:

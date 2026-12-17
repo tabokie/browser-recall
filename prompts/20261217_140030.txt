@@ -1,0 +1,27 @@
+- The update process of desktop 1.0.2 seems to block on "Installing update and restarting…". Is this issue still present in latest version?
+- But we need to figure out the root cause. My desktop is still hanging right now, could you get a stacktrace or find some ways to investigate it?
+- In the meantime, I noticed the browser extension popup shows a black frame around the error message part. Which commit introduced the frame and why?
+- Fix it. We don't want unintended focusing frames.
+- Move the "copy details" and "close" button to the right.
+- Do you think this is better? I don't want to mess up the retro computer vibe and aesthetics of the UI.
+- Go ahead
+- I think the new button shape is off-putting as well as the new button font. It is not consistent as a whole.
+- Do you understand why is the change causing unintended feelings?
+- Fix them
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Fix them all
+- Continue
+- Add a desktop search filter "not in any list".
+- Fix them all
+- Give me a screenshot of the connection confirmation prompt window of desktop app.
+- Why does it look unpolished? The spacing below is too large. Don't fix it yet, I want to know the intention behind designing it this way.
+- I agree. Your rationale looks good. Fix the height.
+- I don't understand why there's scroll when content is long. Doesn't macos support window auto sizing?
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Fix them all
+- Fix them all
+- Desktop's two scroll bars don't hide themselves when user is not scrolling. Is this expected?
+- Both scrollbars are present after first opening the timeline when my pointer is outside the window.
+- Fix them all
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 SOl
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

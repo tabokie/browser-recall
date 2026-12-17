@@ -530,12 +530,27 @@ test('popup action errors remain copyable until dismissed', async ({
     }, message);
     await popup.locator('#captureBtn').click();
     await expect(popup.locator('#errorBubble')).toBeVisible();
+    const errorMessage = popup.locator('#errorBubbleMessage');
+    await expect(popup.locator('.error-bubble-actions')).toHaveCSS(
+      'justify-content',
+      'flex-end',
+    );
+    await expect(errorMessage).toBeFocused();
+    await popup.keyboard.press('ArrowDown');
     await popup.screenshot({ path: testInfo.outputPath('action-error.png') });
+    await expect(errorMessage).toHaveCSS('outline-style', 'none');
+    await popup.keyboard.press('Tab');
+    const copyDetails = popup.locator('#copyErrorDetailsBtn');
+    await expect(copyDetails).toBeFocused();
+    await expect(copyDetails).not.toHaveCSS('outline-style', 'none');
+    await popup.keyboard.press('Shift+Tab');
+    await expect(errorMessage).toBeFocused();
+    await expect(errorMessage).not.toHaveCSS('outline-style', 'none');
     await popup.clock.fastForward(60_000);
     await popup.clock.runFor(500);
     await expect(popup.locator('#errorBubble')).toHaveCSS('opacity', '1');
-    await expect(popup.locator('#copyErrorDetailsBtn')).toBeVisible();
-    await popup.locator('#copyErrorDetailsBtn').click();
+    await expect(copyDetails).toBeVisible();
+    await copyDetails.click();
     expect(await popup.evaluate(() => window.copiedError)).toContain(message);
     expect(await popup.evaluate(() => window.copiedError)).toContain(
       page.url(),
@@ -546,11 +561,17 @@ test('popup action errors remain copyable until dismissed', async ({
     await popup.evaluate(() => {
       window.failClipboard = true;
     });
-    await popup.locator('#copyErrorDetailsBtn').click();
-    await expect(popup.locator('#errorCopyStatus')).not.toBeEmpty();
+    await copyDetails.press('Enter');
+    await expect(errorMessage).toBeFocused();
+    await expect(errorMessage).toHaveCSS('outline-style', 'none');
     expect(await popup.evaluate(() => window.getSelection().toString())).toBe(
       message,
     );
+    await popup.keyboard.press('Tab');
+    await expect(copyDetails).toBeFocused();
+    await popup.keyboard.press('Shift+Tab');
+    await expect(errorMessage).toBeFocused();
+    await expect(errorMessage).not.toHaveCSS('outline-style', 'none');
     await expect(popup.locator('#listPickerHost.list-picker')).toHaveCount(0);
     await popup.locator('#dismissErrorBtn').click();
     await expect(popup.locator('#errorBubble')).toHaveCount(0);
@@ -2399,6 +2420,7 @@ test.describe('Popup list chip behavior', () => {
       await expect(diagnostic).toBeVisible();
       await expect(popup.locator('#pageHeader')).toBeHidden();
       await expect(diagnostic).toBeFocused();
+      await expect(diagnostic).toHaveCSS('outline-style', 'none');
       await popup.keyboard.type('abc');
       await expect(listSearch).toHaveValue('');
       await expect(popup.getByRole('combobox')).toHaveCount(0);

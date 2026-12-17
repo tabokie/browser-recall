@@ -1117,6 +1117,22 @@
     "message": "Approuver la demande d'appairage dans Browser Recall Desktop",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "Autoriser l’enregistrement de l’activité de navigation ?",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "Autorisez $1 (identifiant de l’extension : $2) à enregistrer les pages visitées dans votre bibliothèque locale Browser Recall. Vous pouvez suspendre l’enregistrement dans le panneau Browser Recall de la barre d’outils.",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "Refuser",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "Autoriser l’enregistrement",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "comme @$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "Avec une étiquette",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "Charger l’historique plus ancien",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "Dans aucune liste",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "Visité plusieurs jours",

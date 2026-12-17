@@ -1117,6 +1117,22 @@
     "message": "Подтвердите запрос на сопряжение по номеру Browser Recall Desktop.",
     "description": "Localized UI text."
   },
+  "desktopPairingApprovalTitle": {
+    "message": "Разрешить запись истории посещений?",
+    "description": "Heading of the browser pairing approval window."
+  },
+  "desktopPairingApprovalMessage": {
+    "message": "Разрешите $1 (идентификатор расширения: $2) сохранять посещённые страницы в локальной библиотеке Browser Recall. Запись можно приостановить во всплывающей панели Browser Recall на панели инструментов.",
+    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
+  },
+  "desktopPairingApprovalDeny": {
+    "message": "Отклонить",
+    "description": "Button that denies a pairing request."
+  },
+  "desktopPairingApprovalAllow": {
+    "message": "Разрешить запись",
+    "description": "Button that approves pairing and permits recording."
+  },
   "desktopAsGithubUser": {
     "message": "как @$1",
     "description": "Connected GitHub user suffix."
@@ -1488,6 +1504,14 @@
   "desktopTagged": {
     "message": "С метками",
     "description": "Localized UI text."
+  },
+  "desktopLoadOlderHistory": {
+    "message": "Загрузить более раннюю историю",
+    "description": "Button to load an older batch of Timeline browsing history."
+  },
+  "desktopNotInAnyList": {
+    "message": "Ни в одном списке",
+    "description": "Filter for pages that are not in any user list."
   },
   "desktopVisitedMultipleTimes": {
     "message": "Посещено в разные дни",

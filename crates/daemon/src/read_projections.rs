@@ -78,6 +78,15 @@ pub struct PageContextProjection {
     pub page: PageProjection,
     pub notes: Vec<NoteProjection>,
     pub lists: Vec<ListMembershipProjection>,
+    pub has_highlight_notes: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelinePageProjection {
+    pub page: PageProjection,
+    pub list_slugs: Vec<String>,
+    pub has_highlight_notes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -310,6 +319,7 @@ impl ReadProjections {
                 slug.clone(),
                 PageContextProjection {
                     page: project_page(page),
+                    has_highlight_notes: notes.iter().any(is_live_highlight),
                     notes: notes.into_iter().map(project_note).collect(),
                     lists,
                 },
@@ -318,16 +328,37 @@ impl ReadProjections {
         Ok(result)
     }
 
-    pub async fn all_page_context(
-        &self,
-    ) -> Result<BTreeMap<String, PageContextProjection>, String> {
+    pub async fn timeline_pages(&self) -> Result<BTreeMap<String, TimelinePageProjection>, String> {
         let pages = self
             .storage
             .load_all_pages()
             .await
             .map_err(|error| error.to_string())?;
-        self.page_context(&pages.into_keys().collect::<Vec<_>>())
+        let lists = self
+            .storage
+            .load_all_lists()
             .await
+            .map_err(|error| error.to_string())?;
+        let mut result = BTreeMap::new();
+        for (slug, page) in pages {
+            let list_slugs = page
+                .parent_ids
+                .iter()
+                .filter_map(|id| id.strip_prefix("list:"))
+                .filter(|slug| lists.get(*slug).is_some_and(|list| !list.deleted))
+                .map(str::to_string)
+                .collect();
+            let has_highlight_notes = page_has_highlight_notes(&self.storage, &page).await?;
+            result.insert(
+                slug,
+                TimelinePageProjection {
+                    page: project_page(page),
+                    list_slugs,
+                    has_highlight_notes,
+                },
+            );
+        }
+        Ok(result)
     }
 
     pub async fn highlight_history(&self) -> Result<Vec<HighlightHistoryProjection>, String> {
@@ -1129,18 +1160,22 @@ fn project_note(note: NoteEntity) -> NoteProjection {
 }
 
 async fn page_has_highlight_notes(storage: &Storage, page: &PageEntity) -> Result<bool, String> {
+    // Read every referenced note so a highlight cannot hide a later read error.
+    let mut has_highlight = false;
     for child_id in &page.child_ids {
         let Some(note_slug) = child_id.strip_prefix("note:") else {
             continue;
         };
-        if storage
+        has_highlight |= storage
             .load_note_coordinated(note_slug)
             .await
-            .map_err(|error| error.to_string())?
-            .is_some_and(|note| !note.deleted && note.excerpt.is_some())
-        {
-            return Ok(true);
-        }
+            .map_err(|error| format!("could not load note {note_slug}: {error}"))?
+            .as_ref()
+            .is_some_and(is_live_highlight);
     }
-    Ok(false)
+    Ok(has_highlight)
+}
+
+fn is_live_highlight(note: &NoteEntity) -> bool {
+    !note.deleted && note.excerpt.is_some()
 }

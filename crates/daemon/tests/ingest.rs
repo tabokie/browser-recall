@@ -47,7 +47,7 @@ async fn server_rejects_an_unconfigured_data_directory() {
 
     let error = match start_server(options).await {
         Ok(handle) => {
-            handle.shutdown().await;
+            handle.shutdown().await.expect("shutdown daemon");
             panic!("unconfigured server unexpectedly started");
         }
         Err(error) => error,
@@ -77,7 +77,7 @@ async fn server_rejects_a_selected_data_directory_before_setup_completes() {
     );
     let error = match start_server(options).await {
         Ok(handle) => {
-            handle.shutdown().await;
+            handle.shutdown().await.expect("shutdown daemon");
             panic!("incomplete setup unexpectedly started");
         }
         Err(error) => error,
@@ -417,7 +417,7 @@ async fn event_ingest_persists_page_and_reports_status() {
     assert!(logs.iter().all(|log| !log.contains("bodyPreview")));
     assert!(logs.iter().all(|log| !log.contains("checkpoint")));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -464,7 +464,7 @@ async fn active_connectors_are_tracked_by_connector_identity() {
         other => panic!("expected revoked auth failure, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -502,13 +502,13 @@ async fn duplicate_connections_for_same_connector_stay_connected_until_last_sock
     second.close(None).await.expect("close second socket");
     for _ in 0..40 {
         if handle.snapshot().await.connected_connectors.is_empty() {
-            handle.shutdown().await;
+            handle.shutdown().await.expect("shutdown daemon");
             return;
         }
         sleep(Duration::from_millis(25)).await;
     }
     let snapshot = handle.snapshot().await;
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
     assert!(snapshot.connected_connectors.is_empty());
 }
 
@@ -532,7 +532,7 @@ async fn pairing_prunes_inactive_connectors() {
     assert_eq!(config.connectors[0].browser_id, "browser-install-1");
     assert_eq!(config.connectors[0].token.0, token);
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -577,7 +577,7 @@ async fn event_ingest_rejects_missing_source_metadata() {
         .expect("pages dir exists");
     assert!(entries.next_entry().await.expect("pages read").is_none());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -655,7 +655,7 @@ async fn connector_source_errors_are_protocol_errors_not_socket_disconnects() {
     assert!(!page_path(&data_dir, &slug).exists());
     assert!(!note_path(&data_dir, "bad-source-note").exists());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -693,7 +693,7 @@ async fn legacy_websocket_history_search_messages_are_explicitly_unsupported() {
         next_daemon(&mut socket).await,
         DaemonMessage::Status { .. }
     ));
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -721,7 +721,7 @@ async fn generic_entity_diagnostics_are_disabled_in_production_sessions() {
         }
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -887,7 +887,7 @@ async fn websocket_auth_control_and_error_matrix_keeps_connections_predictable()
         other => panic!("expected token revoked, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -930,7 +930,7 @@ async fn websocket_pairing_denial_is_explicit_and_closes_request() {
     let config = config_store.load_or_create().expect("config");
     assert!(config.connectors.is_empty());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1017,7 +1017,7 @@ async fn websocket_unauthenticated_matrix_rejects_privileged_messages_without_cl
         }
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1436,7 +1436,7 @@ async fn websocket_command_and_rule_error_matrix_is_structured() {
         other => panic!("expected preview validation error, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1616,7 +1616,7 @@ async fn websocket_paused_and_invalid_payload_matrix_stays_structured() {
         }
     ));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1818,7 +1818,7 @@ async fn websocket_read_error_and_secondary_command_matrix_is_structured() {
         other => panic!("expected snapshot search error, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1955,7 +1955,7 @@ async fn websocket_get_entity_covers_manifest_and_child_entities() {
 
     assert!(get_entity(&mut socket, "list:missing-list").await.is_none());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -1979,7 +1979,7 @@ async fn startup_keeps_device_id_in_config() {
         .join("CURRENT")
         .exists());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2019,7 +2019,7 @@ async fn snapshot_ingest_persists_html_and_appends_log() {
         .iter()
         .any(|log| log.contains("\"action\":\"create_snapshot\"")));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2071,7 +2071,7 @@ async fn set_device_id_rewrites_config_only() {
         .join("CURRENT")
         .exists());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2142,7 +2142,7 @@ async fn clear_all_data_recreates_empty_layout_without_current_marker() {
         .expect("logs read")
         .is_none());
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2238,7 +2238,7 @@ async fn search_messages_return_note_and_snapshot_hits() {
         other => panic!("expected snapshots search result, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2305,7 +2305,7 @@ async fn page_info_accepts_navigation_children_created_by_reported_visits() {
         other => panic!("expected page info result, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2519,7 +2519,7 @@ async fn popup_summary_returns_page_info_and_compact_lists() {
         other => panic!("expected settings result, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2596,7 +2596,7 @@ async fn remote_replay_materializes_entities_without_appending_local_logs() {
         assert_eq!(entry.get("url").and_then(Value::as_str), Some(url));
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2666,7 +2666,7 @@ async fn run_command_executes_desktop_mutation() {
     let list_raw = wait_for_text(&list_path, |raw| raw.contains("\"id\": \"page:")).await;
     assert!(list_raw.contains("\"id\": \"page:"));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -2706,7 +2706,7 @@ async fn desktop_and_websocket_adapters_share_command_validation() {
     assert_eq!(desktop_error, "renamePage missing url");
     assert_eq!(websocket_error, desktop_error);
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3286,7 +3286,7 @@ async fn websocket_command_matrix_covers_desktop_reads_and_mutations() {
     ));
 
     assert!(data_dir.exists());
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3311,7 +3311,7 @@ async fn daemon_startup_bootstraps_default_lists() {
     .await;
     assert!(name_map_raw.contains("\"system/Hubs\": \"hubs\""));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3371,7 +3371,7 @@ async fn page_summary_and_visit_reject_non_web_platform_urls() {
         other => panic!("expected non-web visit rejection, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3446,7 +3446,7 @@ async fn popup_summary_lists_use_shared_storage_cache_after_desktop_side_write()
         other => panic!("expected popup page summary, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3484,7 +3484,7 @@ async fn desktop_side_mutations_are_forwarded_to_connector_sockets() {
         other => panic!("expected change message, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3519,7 +3519,7 @@ async fn note_ingest_persists_note_file_and_links_page() {
     .await;
     assert!(page_raw.contains("\"note:n1\""));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3573,7 +3573,7 @@ async fn note_replace_ingest_deletes_old_note_and_links_new_note() {
     let orphaned_raw = wait_for_text(&orphaned_path, |raw| !raw.contains("\"note:n1\"")).await;
     assert!(!orphaned_raw.contains("\"note:n1\""));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3681,7 +3681,7 @@ async fn permanent_delete_removes_orphaned_note_list_and_snapshot_files() {
     assert!(!orphaned_raw.contains("\"list:reading-list\""));
     assert!(!orphaned_raw.contains(&format!("\"snapshot:{page_slug}-1710000010200\"")));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3760,7 +3760,7 @@ async fn list_rule_pin_and_settings_events_persist_expected_files() {
     .await;
     assert!(list_order_raw.contains("\"id\": \"list:reading-list\""));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3873,7 +3873,7 @@ async fn visit_events_auto_pin_lists_with_matching_function_rules() {
         .any(|log| log.contains("\"action\":\"pin_to_list\"")));
     assert!(logs.iter().any(|log| log.contains("\"source\":\"auto\"")));
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -3965,7 +3965,7 @@ async fn preview_rule_reports_matches_and_compile_errors() {
         other => panic!("expected preview result, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -4072,7 +4072,7 @@ async fn run_rule_batch_persists_matches_and_returns_hits() {
         Some(matching_url)
     );
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -4135,7 +4135,7 @@ async fn run_rule_batch_invalid_matching_url_returns_structured_error() {
         other => panic!("expected invalid rule batch error, got {other:?}"),
     }
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
 
 #[tokio::test]
@@ -4250,5 +4250,5 @@ async fn replay_failure_pauses_daemon_and_rejects_followup_events() {
 
     expect_ack(&mut socket).await;
 
-    handle.shutdown().await;
+    handle.shutdown().await.expect("shutdown daemon");
 }
