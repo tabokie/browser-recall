@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from 'vitest';
+import { runNativeBuild } from '../smoke/native-build-process.mjs';
 import {
   removeTestProfile,
   runTestProcess,
@@ -45,6 +46,39 @@ test('native test commands close input, terminate stalled subprocesses, and pres
       'Native test process timed out after 1000ms',
     ),
   });
+});
+
+test('a stalled native build exits before fixture cleanup runs', async () => {
+  const work = mkdtempSync(
+    path.join(tmpdir(), 'browser-recall-build-timeout-'),
+  );
+  const pidFile = path.join(work, 'build.pid');
+  const cleanup = async () => {
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(() => process.kill(pid, 0)).toThrow(
+      expect.objectContaining({ code: 'ESRCH' }),
+    );
+    await removeTestProfile(work);
+  };
+  try {
+    await expect(
+      withCleanup(
+        () =>
+          runNativeBuild(
+            process.execPath,
+            [
+              '-e',
+              "require('node:fs').writeFileSync('build.pid', String(process.pid)); setTimeout(() => {}, 2500)",
+            ],
+            { cwd: work, timeoutMs: 1000 },
+          ),
+        [cleanup],
+      ),
+    ).rejects.toThrow('did not exit within 1000ms');
+    expect(existsSync(work)).toBe(false);
+  } finally {
+    await removeTestProfile(work);
+  }
 });
 
 test('teardown preserves the original failure and completes cleanup after an error', async () => {

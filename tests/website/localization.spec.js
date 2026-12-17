@@ -24,6 +24,12 @@ test('Chinese browser preferences translate the website and switching languages 
   await expect(
     page.getByRole('link', { name: '下载 Browser Recall', exact: true }),
   ).toHaveAttribute('href', '#get-started');
+  await expect(
+    page.getByRole('link', { name: 'macOS（Apple 芯片）', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'macOS（Intel）', exact: true }),
+  ).toBeVisible();
   const viewport = page.viewportSize();
   await page.evaluate(() => document.fonts.ready);
   for (const width of [viewport.width, 375, 320]) {

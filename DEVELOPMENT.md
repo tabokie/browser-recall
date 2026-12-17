@@ -348,9 +348,11 @@ Mobile WebKit wheel checks do not establish native Safari swipe behavior.
 
 `.github/workflows/website.yml` checks relevant pull requests and publishes checked
 `main` builds. Set **Settings → Pages → Source → GitHub Actions** before first
-publication. **Actions → Product Website → Run workflow** publishes current `main`.
-Only `dist/website/` is deployed. See [Privacy](docs/PRIVACY.md#website-connections)
-for website connections.
+publication. Deployment embeds direct download links from the latest GitHub
+release. The Release workflow starts a website refresh after publishing a stable
+release. For a release published or changed manually, run **Actions → Product
+Website → Run workflow** on `main`. Only `dist/website/` is deployed. See
+[Privacy](docs/PRIVACY.md#website-connections) for website connections.
 
 `npm run generate:icons` renders SVG sources into native slots, extension icons,
 and tray assets. Inspect actual target sizes, including 16 px, and commit generated

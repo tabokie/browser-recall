@@ -173,7 +173,8 @@ and Finder labels.
 `website/demos/browser.html`, `browser.css`, and `browser.js` supply the sample
 browser window; `highlight.js` and `popup.js` render the extension examples.
 HTTPS page-view counting lives in `website/analytics.js`.
-`website/downloads.js` resolves the latest Windows installer.
+`scripts/build-website.mjs` renders desktop download links from release metadata
+provided by the website deployment.
 `website/finder.js` and `website/finder.css` provide the Finder-style storage demo;
 `website/demos/finder-data.json` contains the generated sample library.
 `playwright.website.config.js` and `tests/website/` cover website behavior.

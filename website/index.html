@@ -38,7 +38,6 @@
     <link rel="stylesheet" href="./finder.css" />
     <script type="module" src="./main.js"></script>
     <script type="module" src="./finder.js"></script>
-    <script src="./downloads.js" defer=""></script>
     <script src="./analytics.js" defer=""></script>
   </head>
   <body>
@@ -422,21 +421,25 @@
               <h3 data-i18n="installDesktop">1. Get the desktop app</h3>
               <p data-i18n="desktopPlatforms">For macOS and Windows.</p>
               <div class="install-links">
-                <!-- Replace this placeholder with the Mac App Store URL when published. -->
-                <button
-                  class="button button-unavailable"
-                  type="button"
-                  disabled=""
+                <a
+                  class="button button-primary"
+                  href="https://github.com/tabokie/browser-recall/releases/latest"
+                  data-release-asset="macos-arm64.dmg"
+                  data-i18n="macosAppleSilicon"
+                  >macOS (Apple Silicon) <span aria-hidden="true">↓</span></a
                 >
-                  Mac App Store
-                  <span class="coming-soon" data-i18n="comingSoon"
-                    >Coming soon</span
-                  >
-                </button>
+                <a
+                  class="button button-primary"
+                  href="https://github.com/tabokie/browser-recall/releases/latest"
+                  data-release-asset="macos-x64.dmg"
+                  data-i18n="macosIntel"
+                  >macOS (Intel) <span aria-hidden="true">↓</span></a
+                >
                 <a
                   id="windows-download"
                   class="button button-primary"
                   href="https://github.com/tabokie/browser-recall/releases/latest"
+                  data-release-asset="windows-x64-setup.exe"
                   data-i18n="windowsInstaller"
                   >Windows installer <span aria-hidden="true">↓</span></a
                 >

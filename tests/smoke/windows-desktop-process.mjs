@@ -65,6 +65,8 @@ export async function stopTestProcess(child) {
   // first can orphan WebView2 processes and leave the profile locked.
   execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {
     windowsHide: true,
+    timeout: 5000,
+    killSignal: 'SIGKILL',
   });
   await waitForExit(child, 5000);
 }

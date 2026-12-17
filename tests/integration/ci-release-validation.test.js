@@ -14,6 +14,77 @@ import { prepareCiRelease } from '../../scripts/prepare-ci-release.mjs';
 import { generateRustCoverage } from '../../scripts/rust-coverage.mjs';
 import { validateMacosSignatureMetadata } from '../../scripts/verify-macos-app-bundle.mjs';
 
+const websiteWorkflow = readFileSync(
+  new URL('../../.github/workflows/website.yml', import.meta.url),
+  'utf8',
+);
+
+test.skipIf(process.platform === 'win32')(
+  'Pages falls back to release links when the latest-release lookup fails',
+  () => {
+    const work = mkdtempSync(
+      path.join(tmpdir(), 'browser-recall-pages-release-'),
+    );
+    const output = path.join(work, 'github-output');
+    const releaseStep = websiteWorkflow
+      .split('      - name: Read the latest desktop release\n')[1]
+      .split('\n      - name: ')[0];
+    const run = releaseStep.split('        run: |\n')[1];
+    const buildStep = websiteWorkflow
+      .split(
+        '      - name: Build public website with direct installer links\n',
+      )[1]
+      .split('\n      - ')[0];
+    try {
+      for (const status of [22, 0]) {
+        writeFileSync(output, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '-e',
+            '-c',
+            `gh() { printf '{"tag_name":"v9.8.7"}'; return ${status}; }\n${run}`,
+          ],
+          {
+            env: { ...process.env, RUNNER_TEMP: work, GITHUB_OUTPUT: output },
+            encoding: 'utf8',
+            timeout: 5000,
+          },
+        );
+        expect(result.error).toBeUndefined();
+        expect(result.status, result.stdout + result.stderr).toBe(0);
+        const outputs = readFileSync(output, 'utf8');
+        if (status === 0) {
+          expect(outputs).toBe(
+            `metadata=${path.join(work, 'browser-recall-website-release.json')}\n`,
+          );
+        } else {
+          expect(result.stdout).toContain('::warning::');
+          expect(outputs).toBe('');
+        }
+      }
+      expect(buildStep).toContain(
+        'BROWSER_RECALL_WEBSITE_RELEASE: ${{ steps.desktop_release.outputs.metadata }}',
+      );
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  },
+);
+
+test('Pages uploads an artifact only on runs that deploy the public website', () => {
+  const stepCondition = (stepStart) =>
+    websiteWorkflow
+      .split(stepStart)[1]
+      .split('\n      - ')[0]
+      .match(/^        if: (.+)$/m)?.[1];
+  const deployWhen = stepCondition('      - name: Deploy product website\n');
+  expect(deployWhen).toBeTruthy();
+  expect(stepCondition('      - uses: actions/upload-pages-artifact@')).toBe(
+    deployWhen,
+  );
+});
+
 test.each(['timeBuildStep', 'timeAsyncBuildStep'])(
   '%s reports real subprocess success and failure without swallowing the exit code',
   (timingFunction) => {

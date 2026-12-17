@@ -57,9 +57,10 @@ Recipes control each GIF's framing, frame selection, and timing using saved capt
 
 GoatCounter page views run only
 on the hosted HTTPS page; see [Privacy](PRIVACY.md#website-connections).
-Installation links resolve the latest published Windows installer through GitHub's
-public API; unavailable metadata or disabled JavaScript leaves a link to the
-latest release page.
+The website deployment reads the latest GitHub release and writes direct links for
+the Windows installer and the Apple Silicon and Intel disk images into the page.
+If the lookup fails or an installer is missing, its link opens the latest release
+page.
 
 The Finder-style storage demo browses a checked-in fictional library generated
 with production replay and storage paths. Folder navigation and file previews run

@@ -1,0 +1,26 @@
+{
+  "tag_name": "v9.8.7",
+  "assets": [
+    {
+      "name": "browser-recall-v9.8.7-macos-arm64.dmg",
+      "browser_download_url": "https://unrelated.example/mac.dmg"
+    },
+    {
+      "label": "macOS (Apple Silicon)",
+      "name": "browser-recall-v9.8.7-macos-arm64.dmg",
+      "browser_download_url": "https://github.com/tabokie/browser-recall/releases/download/v9.8.7/browser-recall-v9.8.7-macos-arm64.dmg"
+    },
+    {
+      "label": "macOS (Intel)",
+      "name": "browser-recall-v9.8.7-macos-x64.dmg",
+      "browser_download_url": "https://github.com/tabokie/browser-recall/releases/download/v9.8.7/browser-recall-v9.8.7-macos-x64.dmg"
+    },
+    {
+      "label": "Windows installer",
+      "name": "browser-recall-v9.8.7-windows-x64-setup.exe",
+      "browser_download_url": "https://github.com/tabokie/browser-recall/releases/download/v9.8.7/browser-recall-v9.8.7-windows-x64-setup.exe"
+    },
+    { "name": "browser-recall-v9.8.7-macos-arm64.app.tar.gz" },
+    { "name": "browser-recall-v9.8.7-windows-x64-setup.exe.sig" }
+  ]
+}

@@ -23,9 +23,35 @@ const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'));
 const english = await readJson(
   path.join(localeDirectory, `${DEFAULT_LOCALE}.json`),
 );
-const { document } = new JSDOM(
+const landingPage = new JSDOM(
   await readFile(path.join(source, 'index.html'), 'utf8'),
-).window;
+);
+const { document } = landingPage.window;
+const releasePath = process.env.BROWSER_RECALL_WEBSITE_RELEASE;
+if (releasePath) {
+  const { tag_name: tag, assets } = await readJson(releasePath);
+  if (
+    typeof tag !== 'string' ||
+    !/^v\d+\.\d+\.\d+$/.test(tag) ||
+    !Array.isArray(assets)
+  ) {
+    throw new Error('Invalid desktop release metadata for the website');
+  }
+  const downloads =
+    'https://github.com/tabokie/browser-recall/releases/download';
+  for (const link of document.querySelectorAll('a[data-release-asset]')) {
+    const filename = `browser-recall-${tag}-${link.dataset.releaseAsset}`;
+    const url = `${downloads}/${tag}/${filename}`;
+    if (
+      assets.some(
+        (asset) =>
+          asset?.name === filename && asset.browser_download_url === url,
+      )
+    ) {
+      link.href = url;
+    }
+  }
+}
 const staticKeys = new Set();
 for (const element of document.querySelectorAll('*')) {
   for (const { name, value } of element.attributes) {
@@ -75,6 +101,9 @@ await cp(source, output, {
   recursive: true,
   filter: (file) => file !== localeDirectory,
 });
+if (releasePath) {
+  await writeFile(path.join(output, 'index.html'), landingPage.serialize());
+}
 await writeFile(
   path.join(output, 'locale-catalogs.js'),
   `export const catalogs = ${JSON.stringify(catalogs)};\n`,

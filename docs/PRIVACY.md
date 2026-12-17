@@ -96,10 +96,8 @@ GitHub sync transfers data only to the user's configured repository for the libr
 The product website detects the browser's preferred language. Choosing a language
 with the header switch saves that preference in browser local storage.
 
-The product website requests public release metadata from GitHub to link to the
-latest Windows installer. The request sends no Browser Recall library data,
-cookies, or page referrer. If the request fails, the download link opens GitHub's
-latest release page.
+The website build uses public GitHub release metadata to create desktop download
+links. Clicking a download takes the visitor to GitHub.
 
 The product website uses GoatCounter for page views, separately from the desktop
 app and extension. GoatCounter receives the page path/title, referrer, and basic

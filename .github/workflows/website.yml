@@ -54,6 +54,8 @@ on:
       - 'package-lock.json'
       - '.github/workflows/website.yml'
   workflow_dispatch:
+  repository_dispatch:
+    types: [browser-recall-release-published]
 
 permissions:
   contents: read
@@ -91,7 +93,25 @@ jobs:
           name: product-website-failure-artifacts
           path: test-results/
           retention-days: 7
+      - name: Read the latest desktop release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: desktop_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          metadata="$RUNNER_TEMP/browser-recall-website-release.json"
+          if gh api repos/tabokie/browser-recall/releases/latest > "$metadata"; then
+            printf 'metadata=%s\n' "$metadata" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not read the latest desktop release. Installer links will open the release page."
+          fi
+      - name: Build public website with direct installer links
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          BROWSER_RECALL_WEBSITE_RELEASE: ${{ steps.desktop_release.outputs.metadata }}
+        run: npm run build:website
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist/website
       - uses: actions/configure-pages@v5

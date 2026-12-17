@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   testDir: './tests/website',
@@ -37,6 +38,10 @@ export default defineConfig({
   webServer: {
     command: 'npm run preview:website',
     url: 'http://127.0.0.1:4173/browser-recall/',
-    reuseExistingServer: !process.env.CI,
+    env: {
+      BROWSER_RECALL_WEBSITE_RELEASE: fileURLToPath(
+        new URL('./tests/website/release-fixture.json', import.meta.url),
+      ),
+    },
   },
 });

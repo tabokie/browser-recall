@@ -25,7 +25,8 @@ import { isolatedDesktopEnvironment } from './windows-desktop-test-profile.mjs';
 import { removeTestProfile } from './windows-desktop-process.mjs';
 import { requireIsolatedMacosSession } from '../../scripts/lib/macos-native-session.mjs';
 import { frameNativeUpdateWindow } from './native-update-window.mjs';
-import { stallSnapshotResponse } from './stalled-snapshot-response.mjs';
+import { runNativeBuild } from './native-build-process.mjs';
+import { withStalledSnapshotResponse } from './stalled-snapshot-response.mjs';
 import { timeAsyncBuildStep } from '../../scripts/lib/build-timing.mjs';
 import { verifyWindowsInstalledExecutable } from '../../scripts/verify-windows-installed-executable.mjs';
 import {
@@ -70,12 +71,20 @@ const executable =
   process.platform === 'darwin'
     ? path.join(app, 'Contents/MacOS/browser-recall-desktop')
     : path.join(installed, 'browser-recall-desktop.exe');
+const snapshotConnector = path.join(
+  root,
+  'target',
+  'release',
+  'examples',
+  process.platform === 'win32'
+    ? 'stalled_snapshot_connector.exe'
+    : 'stalled_snapshot_connector',
+);
 const windowsEnvironmentState = path.join(work, 'windows-environment.json');
 let helper;
 let pid;
 let child;
 let socket;
-let stalledSocket;
 let windowsInstalled = false;
 let downloads = 0;
 let manifests = 0;
@@ -203,10 +212,9 @@ function request(connection, message, type) {
     connection.send(JSON.stringify(message));
   });
 }
-async function connect(port, createConnection) {
+async function connect(port) {
   const connection = new WebSocket(`ws://127.0.0.1:${port}`, {
     headers: { Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' },
-    createConnection,
     handshakeTimeout: 5000,
   });
   connection.on('error', () => {});
@@ -274,6 +282,21 @@ await withCleanup(async () => {
         fixture,
       ],
       { cwd: path.join(root, 'apps/desktop') },
+    ),
+  );
+  await timeAsyncBuildStep('Snapshot connector build', () =>
+    runNativeBuild(
+      'cargo',
+      [
+        'build',
+        '--locked',
+        '--release',
+        '-p',
+        'browser-recall-daemon',
+        '--example',
+        'stalled_snapshot_connector',
+      ],
+      { cwd: root, timeoutMs: 5 * 60_000 },
     ),
   );
   await timeAsyncBuildStep(
@@ -394,39 +417,31 @@ await withCleanup(async () => {
       });
       assert.equal(typeof edited.noteSlug, 'string');
       assert.notEqual(edited.noteSlug, note.noteSlug);
-      let transport;
-      stalledSocket = await connect(port, () => {
-        transport = net.createConnection({ host: '127.0.0.1', port });
-        return transport;
-      });
-      const verifyInterruptedResponse = await stallSnapshotResponse(
-        stalledSocket,
-        transport,
-        data,
-      );
-      const oldPid = pid;
-      let disconnected = false;
-      socket.once('close', () => {
-        disconnected = true;
-      });
-      // The Settings modal hides the toolbar notice, and the versioned status is
-      // not an actionable control. Press the actual install button directly.
-      await waitFor(
-        'Update and restart button',
-        () => ui('click', 'Update and restart') || true,
-      );
-      await waitFor('Connector shutdown', () => disconnected);
-      await waitFor(
-        'Native relaunch',
-        () => {
-          const candidate = runningPid();
-          return candidate && candidate !== oldPid && candidate;
+      await withStalledSnapshotResponse(
+        snapshotConnector,
+        { port, token: connector.token, collection: data },
+        async () => {
+          const oldPid = pid;
+          let disconnected = false;
+          socket.once('close', () => {
+            disconnected = true;
+          });
+          // Settings hides the toolbar notice, so click its install button.
+          await waitFor(
+            'Update and restart button',
+            () => ui('click', 'Update and restart') || true,
+          );
+          await waitFor('Connector shutdown', () => disconnected);
+          pid = await waitFor(
+            'Native relaunch',
+            () => {
+              const candidate = runningPid();
+              return candidate && candidate !== oldPid && candidate;
+            },
+            90000,
+          );
         },
-        90000,
-      ).then((value) => {
-        pid = value;
-      });
-      await verifyInterruptedResponse();
+      );
       // Authenticate against the same isolated daemon before looking for UI
       // controls. A lost profile must fail as a reconnect error, not a UI timeout.
       socket = await waitFor('Connector reconnect using retained token', () =>
@@ -483,7 +498,6 @@ await withCleanup(async () => {
     },
   );
 }, [
-  () => stalledSocket?.terminate(),
   () => socket?.terminate(),
   () => {
     if (existsSync(path.join(profile, 'logs'))) {

@@ -392,3 +392,19 @@ jobs:
             --repo "$GH_REPO" --target "$GITHUB_SHA" \
             --title "Browser Recall $RELEASE_TAG" --notes-file release-notes.md \
             --draft="$RELEASE_DRAFT" --prerelease="$RELEASE_PRERELEASE"
+
+  refresh-website:
+    name: Refresh website installer links
+    needs: publish
+    if: ${{ !inputs.draft && !inputs.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Dispatch the product website workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" \
+            -f event_type=browser-recall-release-published

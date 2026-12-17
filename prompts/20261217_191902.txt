@@ -1,0 +1,37 @@
+- CI is failing on windows validation:
+Run node tests/smoke/desktop-update-lifecycle.mjs 
+&#x20;       Info Looking up installed tauri packages to check mismatched versions... 
+**&#x20;  Compiling** browser-recall-desktop v1.0.3 (D:\a\browser-recall\browser-recall\apps\desktop\src-tauri) 
+**&#x20;   Finished** \`release\` profile [optimized] target(s) in 3m 25s 
+&#x20;      Built application at: D:\a\browser-recall\browser-recall\target\release\browser-recall-desktop.exe 
+&#x20;       Info Patching D:\a\browser-recall\browser-recall\target\release\browser-recall-desktop.exe with bundle type information: nsis 
+&#x20;       Info Target: x64 
+&#x20;    Running makensis to produce D:\a\browser-recall\browser-recall\target\release\bundle\nsis\Browser Recall_0.0.1_x64-setup.exe 
+&#x20;   Finished 1 bundle at: 
+&#x20;       D:\a\browser-recall\browser-recall\target\release\bundle\nsis\Browser Recall_0.0.1_x64-setup.exe 
+Native update fixture build: 215.0s (passed) 
+Native update installation and relaunch: 9.5s (failed) 
+node:internal/modules/run_main:107 
+&#x20;   triggerUncaughtException( 
+&#x20;   ^ 
+AssertionError [ERR_ASSERTION]\: The old daemon closed the socket mid-response 
+&#x20;   at file:///D:/a/browser-recall/browser-recall/tests/smoke/stalled-snapshot-response.mjs:67:12 
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:429:7 
+&#x20;   at async timeAsyncBuildStep (file:///D:/a/browser-recall/browser-recall/scripts/lib/build-timing.mjs:31:20) 
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:279:3 
+&#x20;   at async withCleanup (file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-test-cleanup.mjs:4:5) 
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:240:1 { 
+&#x20; generatedMessage: false, 
+&#x20; code: 'ERR_ASSERTION', 
+&#x20; actual: false, 
+&#x20; expected: true, 
+&#x20; operator: '==', 
+&#x20; diff: 'simple' 
+}
+- Check this for me, is the desktop's onboarding UI uses system locale on the first launch?
+- Continue
+- Let's update the product website to link directly to GitHub latest release's Mac builds. The app store review has no update at all after a week, we can't delay this any longer.
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Let's fix 2 and 3. I don't understand 1 though, what's the action needed here?
+- Fix them all
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

@@ -1,72 +1,55 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { on, once } from 'node:events';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { finished } from 'node:stream/promises';
+import { withCleanup } from './desktop-test-cleanup.mjs';
+import { waitForExit } from './windows-desktop-process.mjs';
 
-export async function stallSnapshotResponse(socket, transport, collection) {
-  const slug = 'native-update-stalled-response';
-  const ts = 1;
-  const length = 16 * 1024 * 1024;
-  const stem = `${slug}-${ts}`;
-  const shard = createHash('sha256').update(stem).digest('hex').slice(0, 2);
-  const directory = path.join(collection, 'objects', 'snapshots', shard);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    path.join(directory, `${stem}.html`),
-    Buffer.alloc(length, 'x'),
-  );
-
-  const bytesBeforeReply = transport.bytesRead;
-  const headerSize = 10;
-  const chunks = on(transport, 'data', {
-    signal: AbortSignal.timeout(5000),
-    close: ['close'],
+export async function withStalledSnapshotResponse(
+  executable,
+  { port, token, collection },
+  installUpdate,
+) {
+  const connector = spawn(executable, [String(port), token, collection], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+    windowsHide: true,
   });
-  let header = Buffer.alloc(0);
-  try {
-    socket.send(JSON.stringify({ type: 'get_snapshot_html', slug, ts }));
-    for await (const [chunk] of chunks) {
-      header = Buffer.concat([
-        header,
-        chunk.subarray(0, headerSize - header.length),
-      ]);
-      if (header.length === headerSize) {
-        socket.pause();
-        break;
-      }
-    }
-  } finally {
-    await chunks.return();
-  }
-  assert.equal(
-    header.length,
-    headerSize,
-    'The daemon starts the snapshot reply before installation',
-  );
-  assert.equal(header[0], 0x81, 'The reply is a complete text frame');
-  assert.equal(header[1], 127, 'The large reply uses an extended length');
-  const expected = header.readBigUInt64BE(2);
-  assert.ok(
-    expected >= BigInt(length),
-    'The reply contains the large snapshot',
-  );
-
-  // The receive buffers may fill, but leave the reply unread until relaunch.
-  return async () => {
-    if (socket.readyState !== socket.CLOSED) {
-      const closed = once(socket, 'close', {
-        signal: AbortSignal.timeout(5000),
+  await withCleanup(async () => {
+    await once(connector, 'spawn');
+    const output = createInterface({ input: connector.stdout });
+    try {
+      const lines = on(output, 'line', {
+        signal: AbortSignal.timeout(15000),
+        close: ['close'],
       });
-      socket.resume();
-      await closed;
+      const { value } = await lines.next();
+      assert.equal(
+        value?.[0],
+        'snapshot response started',
+        'The daemon starts the snapshot reply before installation',
+      );
+    } finally {
+      output.close();
     }
-    const received = BigInt(
-      transport.bytesRead - bytesBeforeReply - headerSize,
-    );
-    assert.ok(
-      received < expected,
-      'The old daemon closed the socket mid-response',
-    );
-  };
+
+    await installUpdate();
+
+    const flushed = finished(connector.stdin);
+    const exited = waitForExit(connector, 5000);
+    connector.stdin.end('r');
+    const [, { code, signal }] = await Promise.all([flushed, exited]);
+    assert.equal(code, 0, `Snapshot connector failed: ${signal || code}`);
+  }, [
+    async () => {
+      if (
+        connector.pid &&
+        connector.exitCode === null &&
+        connector.signalCode === null
+      ) {
+        connector.kill('SIGKILL');
+        await waitForExit(connector, 5000);
+      }
+    },
+  ]);
 }

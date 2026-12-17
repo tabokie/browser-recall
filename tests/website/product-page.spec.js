@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { desktopInstallers, expect, test } from './fixtures.js';
 import {
   measurePopupNoteSpacing,
   popupNoteSpacing,
@@ -779,14 +779,10 @@ test('product information, screenshots, and installation links work without Java
     'href',
     'https://chromewebstore.google.com/detail/bgghgkobpfgcinpjjeeconciefclpdgp',
   );
-  await expect(
-    page.getByRole('button', { name: 'Mac App Store Coming soon' }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole('link', { name: 'Windows installer' }),
-  ).toHaveAttribute(
-    'href',
-    'https://github.com/tabokie/browser-recall/releases/latest',
-  );
+  for (const { label, browser_download_url: url } of desktopInstallers) {
+    await expect(
+      page.getByRole('link', { name: label, exact: true }),
+    ).toHaveAttribute('href', url);
+  }
   await context.close();
 });
