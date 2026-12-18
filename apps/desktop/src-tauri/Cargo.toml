@@ -12,6 +12,7 @@ default = ["javascript-list-rules"]
 javascript-list-rules = ["browser-recall-daemon/javascript-list-rules"]
 no-tray = []
 mac-app-store = ["browser-recall-daemon/mac-app-store"]
+stalled-snapshot-fixture = ["browser-recall-daemon/stalled-snapshot-fixture"]
 
 [dependencies]
 browser-recall-daemon = { path = "../../../crates/daemon", default-features = false }

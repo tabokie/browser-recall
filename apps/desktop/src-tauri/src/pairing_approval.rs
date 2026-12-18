@@ -5,11 +5,17 @@ use std::future::Future;
 use std::sync::Arc;
 #[cfg(not(target_os = "macos"))]
 use tauri::LogicalSize;
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tokio::sync::mpsc;
 use tracing::warn;
 
 const APPROVAL_PAGE: &str = "pairing-approval.html";
+const BLANK_PAGE: &str = "about:blank";
+const APP_ORIGIN: &str = if cfg!(windows) {
+    "http://tauri.localhost/"
+} else {
+    "tauri://localhost/"
+};
 const MIN_PROMPT_HEIGHT: u32 = 200;
 
 #[tauri::command]
@@ -108,6 +114,10 @@ fn open_prompt(
     locale_override: Option<String>,
     decide: mpsc::UnboundedSender<PairingDecision>,
 ) -> tauri::Result<PairingPrompt> {
+    let blank = Url::parse(BLANK_PAGE).map_err(tauri::Error::InvalidUrl)?;
+    let approval = Url::parse(APP_ORIGIN)
+        .and_then(|url| url.join(APPROVAL_PAGE))
+        .map_err(tauri::Error::InvalidUrl)?;
     let browser = serde_json::json!([request.browser_name, request.extension_id]);
     let locale =
         serde_json::json!({ "selected": locale_override, "system": sys_locale::get_locale() });
@@ -115,7 +125,7 @@ fn open_prompt(
     let window = WebviewWindowBuilder::new(
         app,
         format!("pairing-{}", request.request_id),
-        WebviewUrl::App(APPROVAL_PAGE.into()),
+        WebviewUrl::External(blank),
     )
     .title("Browser Recall")
     .inner_size(460.0, 260.0)
@@ -126,6 +136,9 @@ fn open_prompt(
     .visible(false)
     .initialization_script(format!("window.browserRecallPairingBrowser = {browser};\nwindow.browserRecallPairingLocale = {locale};"))
     .on_navigation(move |url| {
+        if url.as_str() == BLANK_PAGE {
+            return true;
+        }
         // The local form posts no data outside this window and needs no IPC permissions.
         if !matches!(url.host_str(), Some("localhost" | "tauri.localhost"))
             || url.path().strip_prefix('/') != Some(APPROVAL_PAGE)
@@ -154,6 +167,8 @@ fn open_prompt(
         }
     });
     if !decide.is_closed() {
+        // Once build() returns, Tauri can dispatch the page's sizing command.
+        prompt.0.navigate(approval)?;
         prompt.0.show()?;
         if let Err(error) = prompt.0.set_focus() {
             warn!(%error, "could not focus browser pairing approval");

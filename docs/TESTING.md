@@ -169,14 +169,14 @@ After building signed release packages, run
 `BROWSER_RECALL_ISOLATED_MACOS_SESSION=1` or
 `BROWSER_RECALL_ISOLATED_WINDOWS_SESSION=1` for the matching platform.
 
-The scenario builds version 0.0.1 with a local update endpoint, installs the signed
-package through **Update and restart**, and verifies a new process while a
-connector leaves a large snapshot response unread. Pausing reads alone can let
-the full reply fit in the socket buffers, so the test connector bounds its receive
-buffer before connecting. It reads only the WebSocket frame header until relaunch.
-The old socket must close mid-response. Collection, configuration, pairing, and
+The scenario builds version 0.0.1 with a local update endpoint and the
+`stalled-snapshot-fixture` Cargo feature. The old daemon writes the WebSocket
+frame header and a prefix of the fixture's snapshot reply, then holds the write
+pending regardless of socket buffer sizes. The test connector waits for the
+frame header before **Update and restart** and verifies an incomplete reply
+after the signed package relaunches. Collection, configuration, pairing, and
 accepted edits must survive, and the connector must reconnect and write after
-relaunch. Production builds retain the HTTPS endpoint.
+relaunch. The signed release uses the production HTTPS endpoint and socket.
 A dedicated `BROWSER_RECALL_PORTS` value prevents personal extensions discovering
 the test daemon.
 

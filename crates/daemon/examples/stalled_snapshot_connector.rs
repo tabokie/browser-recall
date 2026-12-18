@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
     time::Duration,
 };
-use tokio::{io::AsyncReadExt, net::TcpSocket, time::timeout};
+use tokio::{io::AsyncReadExt, net::TcpStream, time::timeout};
 use tokio_tungstenite::{
     client_async,
     tungstenite::{client::IntoClientRequest, Message},
@@ -18,7 +18,7 @@ use tokio_tungstenite::{
 
 const SLUG: &str = "native-update-stalled-response";
 const TIMESTAMP: i64 = 1;
-const SNAPSHOT_BYTES: usize = 16 * 1024 * 1024;
+const SNAPSHOT_BYTES: usize = 128 * 1024;
 const SOCKET_TIMEOUT: Duration = Duration::from_secs(5);
 
 // Test-only connector driven by tests/smoke/stalled-snapshot-response.mjs.
@@ -35,17 +35,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .save_snapshot_html(SLUG, TIMESTAMP, &"x".repeat(SNAPSHOT_BYTES))
         .await?;
 
-    let socket = TcpSocket::new_v4()?;
-    // Fix the receive window before connecting so a paused reader cannot
-    // absorb the whole response into the operating system's socket buffers.
-    socket.set_recv_buffer_size(32 * 1024)?;
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut request = format!("ws://{address}/").into_client_request()?;
     request.headers_mut().insert(
         "Origin",
         "chrome-extension://abcdefghijklmnopabcdefghijklmnop".parse()?,
     );
-    let connection = timeout(SOCKET_TIMEOUT, socket.connect(address)).await??;
+    let connection = timeout(SOCKET_TIMEOUT, TcpStream::connect(address)).await??;
     let (mut connection, _) = timeout(SOCKET_TIMEOUT, client_async(request, connection)).await??;
 
     let auth = ConnectorMessage::Auth {

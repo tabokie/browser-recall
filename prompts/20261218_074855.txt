@@ -1,0 +1,37 @@
+- release validation on arm64 mac says: Native pairing approval test failed: deadline has elapsed 
+**error**: test failed, to rerun pass \`-p browser-recall-desktop --test native_pairing_approval\`
+
+on windows says:
+Snapshot connector build: 21.7s (passed)\
+\
+thread 'main' (4264) panicked at crates\daemon\examples\stalled_snapshot_connector.rs:107:5:\
+Expected the old daemon to close the socket mid-response. Received all 16777285 payload bytes.\
+note: run with \`RUST_BACKTRACE=1\` environment variable to display a backtrace\
+Native update installation and relaunch: 11.4s (failed)\
+node:internal/modules/run_main:107\
+&#x20;   triggerUncaughtException(\
+&#x20;   ^\
+\
+AssertionError [ERR_ASSERTION]\: Snapshot connector failed: 101\
+\
+101 !== 0\
+\
+&#x20;   at file:///D:/a/browser-recall/browser-recall/tests/smoke/stalled-snapshot-response.mjs:42:12\
+&#x20;   at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\
+&#x20;   at async withCleanup (file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-test-cleanup.mjs:4:5)\
+&#x20;   at async withStalledSnapshotResponse (file:///D:/a/browser-recall/browser-recall/tests/smoke/stalled-snapshot-response.mjs:18:3)\
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:420:7\
+&#x20;   at async timeAsyncBuildStep (file:///D:/a/browser-recall/browser-recall/scripts/lib/build-timing.mjs:31:20)\
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:302:3\
+&#x20;   at async withCleanup (file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-test-cleanup.mjs:4:5)\
+&#x20;   at async file:///D:/a/browser-recall/browser-recall/tests/smoke/desktop-update-lifecycle.mjs:248:1 {\
+&#x20; generatedMessage: false,\
+&#x20; code: 'ERR_ASSERTION',\
+&#x20; actual: 101,\
+&#x20; expected: 0,\
+&#x20; operator: 'strictEqual',\
+&#x20; diff: 'simple'\
+}
+- Fix it
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol
+- Continue

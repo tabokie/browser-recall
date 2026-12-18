@@ -91,15 +91,18 @@ async fn shutdown_completes_when_a_connector_stops_reading_mid_response() {
         .await
         .expect("server");
     let (mut socket, _, _) = support::paired_socket(server.port(), &config).await;
-    let html = "x".repeat(16 * 1024 * 1024);
+    #[cfg(not(feature = "stalled-snapshot-fixture"))]
+    let (slug, html) = ("large", "x".repeat(16 * 1024 * 1024));
+    #[cfg(feature = "stalled-snapshot-fixture")]
+    let (slug, html) = ("native-update-stalled-response", "x".repeat(128 * 1024));
     server
         .storage()
-        .save_snapshot_html("large", 1, &html)
+        .save_snapshot_html(slug, 1, &html)
         .await
         .expect("save large snapshot");
     socket
         .send(Message::Text(
-            json!({"type": "get_snapshot_html", "slug": "large", "ts": 1}).to_string(),
+            json!({"type": "get_snapshot_html", "slug": slug, "ts": 1}).to_string(),
         ))
         .await
         .expect("request snapshot");
@@ -113,17 +116,18 @@ async fn shutdown_completes_when_a_connector_stops_reading_mid_response() {
     .await
     .expect("snapshot response started")
     .expect("read frame header");
-    let (_, size) = FrameHeader::parse(&mut Cursor::new(header))
+    let mut header = Cursor::new(header);
+    let (_, size) = FrameHeader::parse(&mut header)
         .expect("valid frame header")
         .expect("complete frame header");
+    assert_eq!(header.position(), 10, "only the frame header was read");
     assert!(size >= html.len() as u64);
     timeout(Duration::from_secs(2), server.shutdown())
         .await
         .expect("shutdown must not wait for the connector to resume reading")
         .expect("shutdown daemon");
 
-    // The old connection must close mid-frame, proving the response was still
-    // blocked. If the whole payload fit in the buffers, this test did not stall it.
+    // The old connection must close mid-frame, proving the response was still blocked.
     let mut payload = socket.get_mut().take(size);
     let drained = timeout(
         Duration::from_secs(2),
@@ -136,6 +140,6 @@ async fn shutdown_completes_when_a_connector_stops_reading_mid_response() {
     }
     assert!(
         payload.limit() > 0,
-        "shutdown should interrupt a response that cannot fit in the socket buffers"
+        "shutdown should interrupt the response, but received all {size} payload bytes"
     );
 }

@@ -40,6 +40,13 @@ use tokio_tungstenite::tungstenite::protocol::Message;
 use tokio_tungstenite::{accept_hdr_async_with_config, tungstenite::protocol::WebSocketConfig};
 use tracing::{info, warn};
 
+#[cfg(feature = "stalled-snapshot-fixture")]
+mod stalled_snapshot_fixture;
+#[cfg(feature = "stalled-snapshot-fixture")]
+use stalled_snapshot_fixture::FixtureStream as ConnectorStream;
+#[cfg(not(feature = "stalled-snapshot-fixture"))]
+type ConnectorStream = TcpStream;
+
 const MAX_WEBSOCKET_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 const CONNECTOR_SOURCE_EXTENSION: &str = "extension";
 const UNAUTHENTICATED_IDLE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -464,6 +471,8 @@ async fn handle_connection(
     if *stopping.borrow() {
         return Ok(());
     }
+    #[cfg(feature = "stalled-snapshot-fixture")]
+    let (stream, stall_snapshot) = ConnectorStream::new(stream);
     let handshake = accept_hdr_async_with_config(
         stream,
         move |request: &Request, response: Response| {
@@ -693,6 +702,10 @@ async fn handle_connection(
                 send_json(&mut write, &message).await?;
             }
             ConnectorMessage::GetSnapshotHtml { slug, ts } => {
+                #[cfg(feature = "stalled-snapshot-fixture")]
+                if slug == "native-update-stalled-response" {
+                    stall_snapshot.store(true, Ordering::Relaxed);
+                }
                 send_json(
                     &mut write,
                     &handle_get_snapshot_html(&shared, slug, ts).await,
@@ -1252,7 +1265,10 @@ fn upsert_connector(connectors: &mut Vec<ApprovedConnector>, candidate: Approved
 }
 
 struct ConnectorWriter {
-    sink: futures_util::stream::SplitSink<tokio_tungstenite::WebSocketStream<TcpStream>, Message>,
+    sink: futures_util::stream::SplitSink<
+        tokio_tungstenite::WebSocketStream<ConnectorStream>,
+        Message,
+    >,
     stopping: watch::Receiver<bool>,
 }
 

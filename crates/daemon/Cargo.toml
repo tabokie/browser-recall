@@ -14,6 +14,7 @@ path = "src/main.rs"
 default = ["javascript-list-rules"]
 javascript-list-rules = ["dep:rquickjs"]
 mac-app-store = []
+stalled-snapshot-fixture = []
 
 [dependencies]
 base64 = "0.22"

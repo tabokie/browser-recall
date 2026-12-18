@@ -108,7 +108,7 @@
     "apps/desktop/src-tauri/src/login_item.rs": "0da05b8b418ceb7e13e301bf5b7046f84adcaa22ba95028efe16c54fc0dfd006",
     "apps/desktop/src-tauri/src/macos_window_frame.rs": "8b3257ad179a000a8811843fbbabf903c980aba692e9fcc6f1306ec39548efb5",
     "apps/desktop/src-tauri/src/main.rs": "50ec25a88fa7722f4a98546bd5443e416528dc7e4f21e256b3b6b257e0557406",
-    "apps/desktop/src-tauri/src/pairing_approval.rs": "ed5a32abf18ef0cde1cd6a11761461096e28d61b8617259fbfb39619d8c6652a",
+    "apps/desktop/src-tauri/src/pairing_approval.rs": "942f19fa88a55de2e329ecaf1b37c92739970f248c8f68f8d0dafbfbefb0261e",
     "apps/desktop/src-tauri/src/reviews.rs": "ddca8d72fdd8779c33bf7cbea118eee5da36f1941cf562b0543ec7b78464aa2e",
     "apps/desktop/src-tauri/src/reviews.swift": "433ae57ba922872f63e50252ef9ec4192f442f394a6aa3304261a58653b68fbb",
     "apps/desktop/src-tauri/src/reviews_native.rs": "345e0174f7f7004d05bedbf6a45919d1043229aa35238124deeb88be8fbb7562",
@@ -120,7 +120,7 @@
     "apps/desktop/src-tauri/src/windows_startup.rs": "eb3141b01e1232f6a023275839bdc5a24cf0ce95cdca6c472d90fafd3a175155",
     "apps/desktop/src-tauri/build.rs": "c0bb41c27cb2a981590f4567d02e493cf1d1d8b36b667eef112acd488cf3483c",
     "apps/desktop/src-tauri/build_support.rs": "a3428b913d4e5557d61030c005533b75c78daef397e73cb7d0764d4321a47717",
-    "apps/desktop/src-tauri/Cargo.toml": "31b3c60c0481d462b15f50cfccb51fe9f554f58bd7b67bfb0a231f2241298f8c",
+    "apps/desktop/src-tauri/Cargo.toml": "93f35b8449d9427cde19f99fe8070d04b51a0a96c4b08c753c97d095f74c404f",
     "apps/desktop/src-tauri/capabilities/main.json": "ad00db1db6a74b09e75e37fbeb63b4f2052b80b4f60fe8a0ec826a951c3338dc",
     "Cargo.lock": "56b2b0d5d1c382d861c160d5b2a4c97cb8d16cce1bf0e889dc09f6b98f254842",
     "Cargo.toml": "575afa94419349bbda4e73e4287f56fb55453c17fa7052fe8ec6b775a03cf48c",
@@ -142,7 +142,7 @@
   },
   "media": {
     "bookmark-import.gif": {
-      "sha256": "8b41a9b99985be8304d51b86ac9ab09ccfe3c55c3d207f270f2ffd8bd24f3af7",
+      "sha256": "1fa067decde85b919396e85d02957861f314b0dcffeac1c005661cfc4b2aaf22",
       "width": 720,
       "height": 440,
       "frames": 57,
@@ -213,7 +213,7 @@
       }
     },
     "bookmark-import.png": {
-      "sha256": "04b580e0d4e8099a735874983366b0f90c567cfe803e8579ea05c51535fb975a",
+      "sha256": "b3ed31a6d85e6a81f30f9aeebc5451e0b6004304e2e688fbf1ba1e108bd4354d",
       "width": 720,
       "height": 440
     }

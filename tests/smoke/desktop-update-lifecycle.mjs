@@ -276,6 +276,8 @@ await withCleanup(async () => {
       [
         path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'),
         'build',
+        '--features',
+        'stalled-snapshot-fixture',
         '--bundles',
         process.platform === 'darwin' ? 'app' : 'nsis',
         '--config',
