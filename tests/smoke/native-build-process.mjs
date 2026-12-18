@@ -3,11 +3,15 @@ import { spawn } from 'node:child_process';
 import { withCleanup } from './desktop-test-cleanup.mjs';
 import { stopTestProcess, waitForExit } from './windows-desktop-process.mjs';
 
-export async function runNativeBuild(command, args, { cwd, timeoutMs }) {
+export async function runNativeBuild(
+  command,
+  args,
+  { cwd, timeoutMs, stdout = 'inherit' },
+) {
   const windows = process.platform === 'win32';
   const child = spawn(command, args, {
     cwd,
-    stdio: ['ignore', 'inherit', 'inherit'],
+    stdio: ['ignore', stdout, 'inherit'],
     detached: !windows,
     windowsHide: true,
   });

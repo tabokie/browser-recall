@@ -1019,9 +1019,13 @@
     "message": "未设置",
     "description": "Keyboard shortcut missing value."
   },
+  "extensionInstallBrowserRecall": {
+    "message": "安装 Browser Recall",
+    "description": "Extension options link to the desktop app downloads."
+  },
   "extensionOpenBrowserRecall": {
-    "message": "打开 Browser Recall",
-    "description": "Extension options open app button."
+    "message": "打开 Browser Recall（如已安装）",
+    "description": "Extension options button to open the installed desktop app."
   },
   "extensionOpenDesktop": {
     "message": "打开桌面端",
@@ -1116,22 +1120,6 @@
   "desktopApprovePairing": {
     "message": "请在 Browser Recall Desktop 中批准配对请求",
     "description": "Localized UI text."
-  },
-  "desktopPairingApprovalTitle": {
-    "message": "允许记录浏览活动吗？",
-    "description": "Heading of the browser pairing approval window."
-  },
-  "desktopPairingApprovalMessage": {
-    "message": "允许 $1（扩展程序 ID：$2）将访问记录保存到本地 Browser Recall 资料库。您可以在工具栏的 Browser Recall 弹出窗口中暂停记录。",
-    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
-  },
-  "desktopPairingApprovalDeny": {
-    "message": "拒绝",
-    "description": "Button that denies a pairing request."
-  },
-  "desktopPairingApprovalAllow": {
-    "message": "允许记录",
-    "description": "Button that approves pairing and permits recording."
   },
   "desktopAsGithubUser": {
     "message": "以 @$1 身份",

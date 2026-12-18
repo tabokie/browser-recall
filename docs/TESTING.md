@@ -10,6 +10,9 @@ Use Rust integration tests for daemon behavior that browser tests cannot verify,
 and native application tests for windowing, installation, and updates. Desktop
 visual tests simulate Tauri responses and verify layout and command calls only.
 
+For native permission dialogs, exercise the actual buttons and keyboard shortcuts.
+Verify the permission decision and check which credentials were saved.
+
 For a bug fix, reproduce the exact failure before changing production code. Force
 the failed message, missing permission, or unfinished checkpoint directly. A final
 notification or scheduler-dependent race does not establish coverage.
@@ -104,19 +107,25 @@ permissions.
 Test changes to macOS security-scoped file access in App Sandbox. Verify that
 the app releases each grant after its last use, including on error or early return.
 
-| Check                                                          | Command or entry point                                                                            | Session requirement                          |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Startup recovery, tray, focus, five reopen cycles, saved frame | `npm run test:desktop-native`                                                                     | Disposable account                           |
-| Hidden frame restoration with an inset content view            | `cargo test --locked --release -p browser-recall-native-tests --test macos_window_frame`          | No Browser Recall tray item                  |
-| Finder selection of snapshot HTML and optional Markdown        | `cargo test --locked -p browser-recall-desktop --test snapshot_open -- --ignored`                 | Desktop session; no Browser Recall tray item |
-| Pairing approval language, sizing, expiry, retry, and close    | `cargo test --locked -p browser-recall-desktop --features no-tray --test native_pairing_approval` | Standalone harness with no tray item         |
-| Review presentation gates                                      | `tests/smoke/macos-review-presentation.mjs`                                                       | No-tray probe; never shows StoreKit dialog   |
-| Documentation registration and URL activation                  | `tests/smoke/macos-documentation-url-routing.mjs`                                                 | Verified no-tray build                       |
+| Check                                                          | Command or entry point                                                                            | Session requirement                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Startup recovery, tray, focus, five reopen cycles, saved frame | `npm run test:desktop-native`                                                                     | Disposable account                                 |
+| Hidden frame restoration with an inset content view            | `cargo test --locked --release -p browser-recall-native-tests --test macos_window_frame`          | No Browser Recall tray item                        |
+| Finder selection of snapshot HTML and optional Markdown        | `cargo test --locked -p browser-recall-desktop --test snapshot_open -- --ignored`                 | Desktop session; no Browser Recall tray item       |
+| Pairing dialog expiry, cancellation, and independent retry     | `cargo test --locked -p browser-recall-desktop --features no-tray --test native_pairing_approval` | Standalone harness with no tray item               |
+| Pairing controls and credentials under App Sandbox             | `node tests/smoke/macos-pairing-sandbox.mjs`                                                      | Active desktop with Accessibility and no tray item |
+| Review presentation gates                                      | `tests/smoke/macos-review-presentation.mjs`                                                       | No-tray probe; never shows StoreKit dialog         |
+| Documentation registration and URL activation                  | `tests/smoke/macos-documentation-url-routing.mjs`                                                 | Verified no-tray build                             |
 
 Native click coordinates come from the Accessibility window frame; Quartz bounds
 are for screenshots. Keep error controls below the titlebar drag region.
 The review probe uses actual focus in an unlocked session; locked sessions verify
 focus rejection and use controlled focus for the remaining checks.
+The macOS App Sandbox pairing test clicks buttons in the marked AppKit alert
+through Accessibility. After the alert receives keyboard focus, the test app
+queues Return and Escape in AppKit. The test checks the daemon's replies and
+saved pairing credentials.
+Leave the temporary test windows alone while the check runs.
 
 Launch Services can choose among multiple extracted production bundles. URL
 routing tests compare `CFBundleIdentifier` and retain paths as diagnostics. Require

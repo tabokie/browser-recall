@@ -181,8 +181,12 @@ jobs:
           BROWSER_RECALL_ISOLATED_MACOS_SESSION: '1'
           BROWSER_RECALL_ISOLATED_WINDOWS_SESSION: '1'
 
-      - name: Verify native pairing approval, language, and sizing
+      - name: Verify native pairing dialog cancellation and retry
         run: cargo test --locked --release -p browser-recall-desktop --features no-tray --test native_pairing_approval
+
+      - name: Verify macOS pairing controls and credentials under App Sandbox
+        if: matrix.platform == 'macos'
+        run: node tests/smoke/macos-pairing-sandbox.mjs --release
 
       - name: Exercise native startup and tray lifecycle
         if: matrix.platform == 'macos' && matrix.arch == 'arm64'

@@ -987,23 +987,6 @@ fn server_read_projections_for_app(app: &AppHandle) -> Option<ReadProjections> {
     server.as_ref().map(ServerHandle::read_projections)
 }
 
-fn pairing_approver(app: AppHandle) -> browser_recall_daemon::pairing::PairingApprover {
-    pairing_approval::pairing_approver(app.clone(), move || {
-        let projections = server_read_projections_for_app(&app);
-        async move {
-            let Some(projections) = projections else {
-                return Ok(None);
-            };
-            let settings = projections.settings().await?;
-            Ok(settings
-                .as_ref()
-                .and_then(|settings| settings.get("localeOverride"))
-                .and_then(Value::as_str)
-                .map(str::to_string))
-        }
-    })
-}
-
 fn storage_for_app(app: &AppHandle) -> Result<Storage, String> {
     require_running_storage(server_storage_for_app(app))
 }
@@ -1084,7 +1067,7 @@ async fn start_shell_server(app: &AppHandle) -> Result<ServerSnapshot, String> {
                 let config_store = state.config_store.clone();
                 let options = ServerStartOptions::phase1_defaults(
                     config_store,
-                    pairing_approver(app.clone()),
+                    pairing_approval::pairing_approver(app.clone()),
                 )
                 .with_environment_ports()?;
                 let (server, config) = start_configured_shell_server(options).await?;
@@ -2376,7 +2359,6 @@ fn main() -> tauri::Result<()> {
     windows_startup::record("before Tauri build and webview creation");
     let app = builder
         .invoke_handler(tauri::generate_handler![
-            pairing_approval::fit_pairing_window,
             bridge_action,
             update_shell_settings,
             open_shell_path,
@@ -2442,7 +2424,7 @@ fn main() -> tauri::Result<()> {
                     let server_result = tauri::async_runtime::block_on(start_server(
                         ServerStartOptions::phase1_defaults(
                             bootstrap.config_store.clone(),
-                            pairing_approver(app_handle.clone()),
+                            pairing_approval::pairing_approver(app_handle.clone()),
                         )
                         .with_environment_ports()
                         .map_err(std::io::Error::other)?,

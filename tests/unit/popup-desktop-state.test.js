@@ -1247,24 +1247,25 @@ describe('popup desktop state rendering', () => {
       title: 'Reconnect Diagnostic',
     };
     installDom();
-    installChromeMock({
-      tab,
-      responses: {
-        getDesktopConnectorState: {
-          success: true,
-          state: 'connecting',
-          hasToken: true,
-          lastDiagnostic: {
-            code: 'manual_reconnect_exhausted',
-            elapsedMs: 15000,
-            lastDiagnostic: 'no_ports_reachable',
-            failures: [
-              { port: 28471, code: 'connect_error' },
-              { port: 28472, code: 'connect_timeout' },
-            ],
-          },
+    const responses = {
+      getDesktopConnectorState: {
+        success: true,
+        state: 'connecting',
+        hasToken: true,
+        lastDiagnostic: {
+          code: 'manual_reconnect_exhausted',
+          elapsedMs: 15000,
+          lastDiagnostic: 'no_ports_reachable',
+          failures: [
+            { port: 28471, code: 'connect_error' },
+            { port: 28472, code: 'connect_timeout' },
+          ],
         },
       },
+    };
+    installChromeMock({
+      tab,
+      responses,
     });
 
     await import('../../apps/extension/popup.js');
@@ -1290,6 +1291,23 @@ describe('popup desktop state rendering', () => {
     expect(diagnosticMessage).toContain(
       'Last port failures: 28471: connect_error, 28472: connect_timeout.',
     );
+    expect(document.getElementById('installDesktopBtn')).toBeNull();
+
+    await waitFor(() => !document.documentElement.dataset.popupHidden);
+    responses.getDesktopConnectorState = {
+      success: false,
+      error: 'Could not refresh connector state',
+    };
+    chrome.storage.onChanged.emit(
+      { connectorState: { oldValue: 'connecting', newValue: 'offline' } },
+      'local',
+    );
+    await waitFor(
+      () =>
+        document.getElementById('pageDiagnosticMessage').textContent ===
+        'Could not refresh connector state',
+    );
+    expect(document.getElementById('installDesktopBtn')).toBeNull();
   });
 
   it('renders current tab details when desktop has no page entry yet', async () => {

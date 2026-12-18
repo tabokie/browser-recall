@@ -372,11 +372,13 @@ dependencies = [
 
 [[package]]
 name = "browser-recall-desktop"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "browser-recall-daemon",
  "browser-recall-replay",
  "chrono",
+ "futures-util",
+ "gtk",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -395,6 +397,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",

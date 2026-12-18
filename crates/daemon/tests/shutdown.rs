@@ -60,6 +60,10 @@ async fn shutdown_reports_checkpoint_write_failure() {
         .await
         .expect("server");
     let storage = server.storage();
+    storage
+        .flush_checkpoints()
+        .await
+        .expect("persist the initial settings checkpoint");
     let settings_path = storage.root().join("views/manifest/settings.json");
     tokio::fs::remove_file(&settings_path)
         .await

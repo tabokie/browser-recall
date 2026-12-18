@@ -1,6 +1,6 @@
 [package]
 name = "browser-recall-desktop"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2021"
 
 [build-dependencies]
@@ -41,19 +41,29 @@ winreg = "0.55"
 windows = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_System_LibraryLoader",
+  "Win32_UI_Controls",
   "Win32_UI_HiDpi",
   "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSOpenPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSActionCell", "NSAlert", "NSApplication", "NSButton", "NSButtonCell", "NSCell", "NSControl", "NSEvent", "NSOpenPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFBundle", "CFString", "CFURL"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSData", "NSError", "NSGeometry", "NSPathUtilities", "NSString", "NSURL"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+futures-util = { version = "0.3", features = ["sink"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGraphicsContext"] }
+tokio = { version = "1.44", features = ["io-std"] }
+tokio-tungstenite = "0.24"
 
 [[test]]
 name = "native_pairing_approval"

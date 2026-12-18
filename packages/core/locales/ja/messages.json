@@ -1019,9 +1019,13 @@
     "message": "未設定",
     "description": "Keyboard shortcut missing value."
   },
+  "extensionInstallBrowserRecall": {
+    "message": "Browser Recall をインストール",
+    "description": "Extension options link to the desktop app downloads."
+  },
   "extensionOpenBrowserRecall": {
-    "message": "Browser Recall を開く",
-    "description": "Extension options open app button."
+    "message": "Browser Recall を開く（インストール済みの場合）",
+    "description": "Extension options button to open the installed desktop app."
   },
   "extensionOpenDesktop": {
     "message": "デスクトップを開く",
@@ -1116,22 +1120,6 @@
   "desktopApprovePairing": {
     "message": "Browser Recall Desktop でペアリング リクエストを承認します。",
     "description": "Localized UI text."
-  },
-  "desktopPairingApprovalTitle": {
-    "message": "閲覧アクティビティの記録を許可しますか？",
-    "description": "Heading of the browser pairing approval window."
-  },
-  "desktopPairingApprovalMessage": {
-    "message": "$1（拡張機能 ID: $2）が、閲覧したページをローカルの Browser Recall ライブラリに記録できるようにします。記録はツールバーの Browser Recall ポップアップから一時停止できます。",
-    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
-  },
-  "desktopPairingApprovalDeny": {
-    "message": "拒否",
-    "description": "Button that denies a pairing request."
-  },
-  "desktopPairingApprovalAllow": {
-    "message": "記録を許可",
-    "description": "Button that approves pairing and permits recording."
   },
   "desktopAsGithubUser": {
     "message": "@$1として",

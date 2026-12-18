@@ -26,32 +26,32 @@ for commands, and [Testing](TESTING.md) for coverage boundaries.
 
 Paths below are relative to `apps/desktop/`.
 
-| File                                                                | Responsibility                                                        |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `ui/index.html`, `ui/index.js`                                      | Layout, navigation, data views, refreshes                             |
-| `ui/desktop-bridge.js`, `ui/desktop-platform.js`                    | Validated Tauri commands and platform APIs                            |
-| `ui/book-elements.js`, `ui/book-typesetting.js`                     | Shared Book highlight grouping, markup, and Justif layout             |
-| `ui/timeline-elements.js`                                           | Timeline rows shared with website demos                               |
-| `ui/desktop-locale.js`                                              | Language selection shared by the desktop and pairing windows          |
-| `ui/sidebar-elements.js`                                            | List controls shared with website demos                               |
-| `ui/bookmark-parser.js`                                             | Bookmark HTML parsing                                                 |
-| `ui/shared.css`, `ui/fonts/`                                        | Typography and bundled fonts                                          |
-| `ui/desktop-reviews.js`, `ui/desktop-updates.js`                    | Review opportunities/cancellation and update controls                 |
-| `src-tauri/src/main.rs`                                             | Daemon lifecycle, commands, events, tray, deep links, single instance |
-| `src-tauri/src/config.rs`, `src-tauri/src/shell_contract.rs`        | Local setup and shell response types                                  |
-| `src-tauri/src/pairing_approval.rs`, `ui/pairing-approval.html`     | Browser pairing approval window and request lifetime                  |
-| `src-tauri/src/library_access.rs`                                   | Mac App Store library picker and persistent sandbox access            |
-| `src-tauri/src/snapshot_open.rs`                                    | Open snapshots or select files in the file manager                    |
-| `src-tauri/src/distribution.rs`                                     | Distribution channel and test-profile restrictions                    |
-| `src-tauri/src/reviews.rs`, `src-tauri/src/reviews_native.rs`       | Review scheduling, persistence, AppKit dispatch                       |
-| `src-tauri/src/reviews.swift`, `src-tauri/storekit_build.rs`        | StoreKit bridge and build integration                                 |
-| `ui/desktop-features.js`, `src-tauri/store_frontend.rs`             | Channel-specific desktop feature exports and asset selection          |
-| `src-tauri/src/updates.rs`                                          | Authenticated update lifecycle                                        |
-| `src-tauri/src/login_item.rs`                                       | Launch-at-login registration and rollback                             |
-| `src-tauri/src/windows_icon.rs`, `src-tauri/src/windows_startup.rs` | Windows icons and early test-profile diagnostics                      |
-| `src-tauri/src/macos_window_frame.rs`                               | Exact AppKit frame preservation                                       |
-| `src-tauri/src/search.rs`, `src-tauri/src/logging.rs`               | Search adapter and native logs                                        |
-| `src-tauri/capabilities/main.json`                                  | Webview permissions                                                   |
+| File                                                                   | Responsibility                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `ui/index.html`, `ui/index.js`                                         | Layout, navigation, data views, refreshes                             |
+| `ui/desktop-bridge.js`, `ui/desktop-platform.js`                       | Validated Tauri commands and platform APIs                            |
+| `ui/book-elements.js`, `ui/book-typesetting.js`                        | Shared Book highlight grouping, markup, and Justif layout             |
+| `ui/timeline-elements.js`                                              | Timeline rows shared with website demos                               |
+| `ui/desktop-locale.js`                                                 | Desktop language selection                                            |
+| `ui/sidebar-elements.js`                                               | List controls shared with website demos                               |
+| `ui/bookmark-parser.js`                                                | Bookmark HTML parsing                                                 |
+| `ui/shared.css`, `ui/fonts/`                                           | Typography and bundled fonts                                          |
+| `ui/desktop-reviews.js`, `ui/desktop-updates.js`                       | Review opportunities/cancellation and update controls                 |
+| `src-tauri/src/main.rs`                                                | Daemon lifecycle, commands, events, tray, deep links, single instance |
+| `src-tauri/src/config.rs`, `src-tauri/src/shell_contract.rs`           | Local setup and shell response types                                  |
+| `src-tauri/src/pairing_approval.rs`, `src-tauri/src/pairing_approval/` | Native browser pairing dialogs and request lifetime                   |
+| `src-tauri/src/library_access.rs`                                      | Mac App Store library picker and persistent sandbox access            |
+| `src-tauri/src/snapshot_open.rs`                                       | Open snapshots or select files in the file manager                    |
+| `src-tauri/src/distribution.rs`                                        | Distribution channel and test-profile restrictions                    |
+| `src-tauri/src/reviews.rs`, `src-tauri/src/reviews_native.rs`          | Review scheduling, persistence, AppKit dispatch                       |
+| `src-tauri/src/reviews.swift`, `src-tauri/storekit_build.rs`           | StoreKit bridge and build integration                                 |
+| `ui/desktop-features.js`, `src-tauri/store_frontend.rs`                | Channel-specific desktop feature exports and asset selection          |
+| `src-tauri/src/updates.rs`                                             | Authenticated update lifecycle                                        |
+| `src-tauri/src/login_item.rs`                                          | Launch-at-login registration and rollback                             |
+| `src-tauri/src/windows_icon.rs`, `src-tauri/src/windows_startup.rs`    | Windows icons and early test-profile diagnostics                      |
+| `src-tauri/src/macos_window_frame.rs`                                  | Exact AppKit frame preservation                                       |
+| `src-tauri/src/search.rs`, `src-tauri/src/logging.rs`                  | Search adapter and native logs                                        |
+| `src-tauri/capabilities/main.json`                                     | Webview permissions                                                   |
 
 ## Browser connector
 

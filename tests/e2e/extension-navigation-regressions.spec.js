@@ -1,6 +1,14 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
+import { waitForExtensionId } from '../../scripts/lib/desktop-test-runtime.mjs';
+import { extensionBrowserChannel } from '../fixtures/extension-browser-channel.mjs';
+import {
+  cleanupTestExtensionDir,
+  createTestExtensionDir,
+} from '../fixtures/test-extension.mjs';
 import { withCleanup } from '../smoke/desktop-test-cleanup.mjs';
 import { test, expect } from './fixtures.js';
 import {
@@ -179,6 +187,66 @@ test.describe('extension navigation regressions', () => {
       () =>
         worker?.evaluate(() => globalThis.restoreInternalNavigationProbe?.()),
       () => page?.close(),
+    ]);
+  });
+
+  test('a fresh extension can find desktop downloads from Desktop Offline', async ({
+    localServer,
+  }) => {
+    const profile = mkdtempSync(
+      path.join(tmpdir(), 'browser-recall-unpaired-'),
+    );
+    const port = Number(new URL(localServer.url('/')).port);
+    let extension;
+    let context;
+    await withCleanup(async () => {
+      // The HTTP fixture owns the only connector port and does not speak WebSocket.
+      extension = createTestExtensionDir('browser-recall-unpaired-', [port]);
+      context = await chromium.launchPersistentContext(profile, {
+        channel: extensionBrowserChannel(),
+        args: [
+          `--disable-extensions-except=${extension}`,
+          `--load-extension=${extension}`,
+        ],
+      });
+      const extensionId = await waitForExtensionId(context);
+      const optionsUrl = `chrome-extension://${extensionId}/options-stub.html`;
+      let options;
+      await expect
+        .poll(() => {
+          options = context.pages().find((page) => page.url() === optionsUrl);
+          return Boolean(options);
+        })
+        .toBe(true);
+      await options.close();
+
+      const popup = await context.newPage();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      const { offlineTitle, installLabel } = await popup.evaluate(() => ({
+        offlineTitle: chrome.i18n.getMessage('extensionDesktopOffline'),
+        installLabel: chrome.i18n.getMessage('extensionInstallBrowserRecall'),
+      }));
+      await expect(popup.locator('#pageDiagnosticTitle')).toHaveText(
+        offlineTitle,
+      );
+      const install = popup.getByRole('button', { name: installLabel });
+      await expect(install).toBeVisible();
+      [options] = await Promise.all([
+        context.waitForEvent('page'),
+        install.click(),
+      ]);
+      await expect(options).toHaveURL(optionsUrl);
+      await expect(options).toHaveTitle('Browser Recall Connector');
+      await expect(
+        options.getByRole('link', { name: installLabel }),
+      ).toHaveAttribute(
+        'href',
+        'https://tabokie.github.io/browser-recall/#get-started',
+      );
+    }, [
+      () => context?.close(),
+      () => extension && cleanupTestExtensionDir(extension),
+      () => rmSync(profile, { recursive: true, force: true }),
     ]);
   });
 

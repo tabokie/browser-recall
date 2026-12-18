@@ -1019,9 +1019,13 @@
     "message": "सेट नहीं",
     "description": "Keyboard shortcut missing value."
   },
+  "extensionInstallBrowserRecall": {
+    "message": "Browser Recall इंस्टॉल करें",
+    "description": "Extension options link to the desktop app downloads."
+  },
   "extensionOpenBrowserRecall": {
-    "message": "खुला Browser Recall",
-    "description": "Extension options open app button."
+    "message": "Browser Recall खोलें (अगर इंस्टॉल है)",
+    "description": "Extension options button to open the installed desktop app."
   },
   "extensionOpenDesktop": {
     "message": "डेस्कटॉप खोलें",
@@ -1116,22 +1120,6 @@
   "desktopApprovePairing": {
     "message": "Browser Recall Desktop में युग्मन अनुरोध स्वीकृत करें",
     "description": "Localized UI text."
-  },
-  "desktopPairingApprovalTitle": {
-    "message": "ब्राउज़िंग गतिविधि रिकॉर्ड करने दें?",
-    "description": "Heading of the browser pairing approval window."
-  },
-  "desktopPairingApprovalMessage": {
-    "message": "$1 (एक्सटेंशन आईडी: $2) को विज़िट किए गए पेज आपकी स्थानीय Browser Recall लाइब्रेरी में रिकॉर्ड करने दें। आप टूलबार में Browser Recall के पॉपअप से रिकॉर्डिंग रोक सकते हैं।",
-    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
-  },
-  "desktopPairingApprovalDeny": {
-    "message": "अनुमति न दें",
-    "description": "Button that denies a pairing request."
-  },
-  "desktopPairingApprovalAllow": {
-    "message": "रिकॉर्डिंग की अनुमति दें",
-    "description": "Button that approves pairing and permits recording."
   },
   "desktopAsGithubUser": {
     "message": "@$1 के रूप में",

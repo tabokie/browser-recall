@@ -1019,9 +1019,13 @@
     "message": "설정되지 않음",
     "description": "Keyboard shortcut missing value."
   },
+  "extensionInstallBrowserRecall": {
+    "message": "Browser Recall 설치",
+    "description": "Extension options link to the desktop app downloads."
+  },
   "extensionOpenBrowserRecall": {
-    "message": "Browser Recall 열기",
-    "description": "Extension options open app button."
+    "message": "Browser Recall 열기(설치된 경우)",
+    "description": "Extension options button to open the installed desktop app."
   },
   "extensionOpenDesktop": {
     "message": "데스크탑 열기",
@@ -1116,22 +1120,6 @@
   "desktopApprovePairing": {
     "message": "Browser Recall Desktop에서 페어링 요청을 승인합니다.",
     "description": "Localized UI text."
-  },
-  "desktopPairingApprovalTitle": {
-    "message": "브라우징 활동 기록을 허용하시겠습니까?",
-    "description": "Heading of the browser pairing approval window."
-  },
-  "desktopPairingApprovalMessage": {
-    "message": "$1(확장 프로그램 ID: $2)이 방문한 페이지를 로컬 Browser Recall 라이브러리에 기록하도록 허용합니다. 도구 모음의 Browser Recall 팝업에서 기록을 일시 중지할 수 있습니다.",
-    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
-  },
-  "desktopPairingApprovalDeny": {
-    "message": "거부",
-    "description": "Button that denies a pairing request."
-  },
-  "desktopPairingApprovalAllow": {
-    "message": "기록 허용",
-    "description": "Button that approves pairing and permits recording."
   },
   "desktopAsGithubUser": {
     "message": "@$1",

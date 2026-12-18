@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title data-i18n="extensionName">Browser Recall</title>
+    <title data-i18n="extensionPackageName">Browser Recall Connector</title>
     <link rel="stylesheet" href="shared.css" />
     <link rel="stylesheet" href="extension-surface.css" />
     <style>
@@ -12,8 +12,13 @@
         align-items: start;
       }
 
-      .button-row {
-        margin-top: 14px;
+      .extension-copy:first-child {
+        margin-top: 0;
+      }
+
+      .extension-actions > a {
+        box-sizing: border-box;
+        text-decoration: none;
       }
 
       .shortcut-list {
@@ -57,9 +62,6 @@
     <main class="extension-page">
       <div class="extension-ledger">
         <section class="extension-section">
-          <h1 class="extension-title" data-i18n="extensionName">
-            Browser Recall
-          </h1>
           <p class="extension-copy" data-i18n="extensionMainUiRunsInDesktop">
             Organize lists and search saved pages, highlights, notes, and
             snapshots in the Browser Recall desktop app.
@@ -68,13 +70,22 @@
             Your data stays in your chosen folder as readable JSON and Markdown
             files.
           </p>
-          <div class="button-row">
-            <button
+          <div class="extension-actions">
+            <a
               class="extension-button primary"
+              href="https://tabokie.github.io/browser-recall/#get-started"
+              target="_blank"
+              rel="noopener"
+              data-i18n="extensionInstallBrowserRecall"
+            >
+              Install Browser Recall
+            </a>
+            <button
+              class="extension-button"
               id="openApp"
               data-i18n="extensionOpenBrowserRecall"
             >
-              Open Browser Recall
+              Open Browser Recall (if installed)
             </button>
           </div>
           <p
@@ -96,7 +107,7 @@
             Keyboard Shortcuts
           </h2>
           <div class="shortcut-list" id="shortcutsList"></div>
-          <div class="button-row">
+          <div class="extension-actions">
             <button
               class="extension-button"
               id="customizeShortcuts"

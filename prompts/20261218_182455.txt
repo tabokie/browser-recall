@@ -1,0 +1,13 @@
+- If someone installs the extension alone, will the extension's error page points user to the product website?
+- I think we should have the first button says "Install Browser Recall" pointing to product website, and then the second button is "Open Browser Recall (if installed)". Remove the first heading "browser recall", and make the options page's tab title "Browser Recall Connector".
+- There's still room above the text where the heading was.
+- I noticed the "Allow Chrome (extension ID: hmmjngfmgehhckihagmebgacohibekkh) to record browsing visits in your local Browser Recall library. You can pause recording from the Browser Recall toolbar popup." notification popup, this seems different from another connection popup from the desktop. Where are there two versions of the same permission control?
+- Is there way to use system dialog while keeping the benefits of lifetime control? The language locale is not important here.
+- Implement it, use system dialog as before.
+- Bump the version to 1.0.4 if not already
+- [$gap](/Users/xyt/.agents/skills/gap/SKILL.md) 
+- Fix them all. Before that, why is deny button highlighted in blue? What's the idiomatic design for confirmation dialog based on macos guidelines?
+- Fix them all
+- Why not "pressing Return activated **Allow Recording**"?
+- Continue
+- [$finish](/Users/xyt/.agents/skills/finish/SKILL.md) co-author=GPT-6.2 Sol

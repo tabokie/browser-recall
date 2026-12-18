@@ -1019,9 +1019,13 @@
     "message": "Non impostato",
     "description": "Keyboard shortcut missing value."
   },
+  "extensionInstallBrowserRecall": {
+    "message": "Installa Browser Recall",
+    "description": "Extension options link to the desktop app downloads."
+  },
   "extensionOpenBrowserRecall": {
-    "message": "Apri Browser Recall",
-    "description": "Extension options open app button."
+    "message": "Apri Browser Recall (se installato)",
+    "description": "Extension options button to open the installed desktop app."
   },
   "extensionOpenDesktop": {
     "message": "Apri Scrivania",
@@ -1116,22 +1120,6 @@
   "desktopApprovePairing": {
     "message": "Approva la richiesta di abbinamento in Browser Recall Desktop",
     "description": "Localized UI text."
-  },
-  "desktopPairingApprovalTitle": {
-    "message": "Consentire la registrazione dell’attività di navigazione?",
-    "description": "Heading of the browser pairing approval window."
-  },
-  "desktopPairingApprovalMessage": {
-    "message": "Consenti a $1 (ID estensione: $2) di registrare le pagine visitate nella libreria locale di Browser Recall. Puoi sospendere la registrazione dal pannello di Browser Recall nella barra degli strumenti.",
-    "description": "Pairing prompt. $1 is the browser name and $2 is the extension ID."
-  },
-  "desktopPairingApprovalDeny": {
-    "message": "Nega",
-    "description": "Button that denies a pairing request."
-  },
-  "desktopPairingApprovalAllow": {
-    "message": "Consenti registrazione",
-    "description": "Button that approves pairing and permits recording."
   },
   "desktopAsGithubUser": {
     "message": "come @$1",

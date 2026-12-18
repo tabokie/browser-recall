@@ -352,9 +352,21 @@ function renderConnectorDiagnostic(connector, options = {}) {
     message: messageOverride,
   } = options;
   const formatted = formatDesktopConnectorState(connector);
+  const actions = [];
+  if (connector.state === 'offline' && connector.hasToken === false) {
+    actions.push({
+      id: 'installDesktopBtn',
+      label: tr('extensionInstallBrowserRecall', 'Install Browser Recall'),
+      onClick: () =>
+        chrome.runtime.openOptionsPage().catch((error) => {
+          showErrorBubble(error.message);
+        }),
+    });
+  }
   renderPageDiagnostic({
     title: titleOverride || formatted.status,
     message: messageOverride || formatted.meta,
+    actions,
     kind: 'connector',
     reveal,
   });
@@ -507,22 +519,6 @@ function applyDesktopConnectorUi(connector, owner) {
   // Keep the diagnostic in place until the replacement dashboard is ready.
   if (connector.state === 'connected' && connector.deviceId) return;
   renderConnectorDiagnostic(connector);
-}
-
-function showDesktopConnectorError(message) {
-  renderConnectorDiagnostic(
-    { state: 'offline', hasToken: false },
-    {
-      title: tr('extensionDesktopOffline', 'Desktop Offline', undefined),
-      message:
-        message ||
-        tr(
-          'extensionStartDesktopCapture',
-          'Start Browser Recall Desktop to resume live capture.',
-          undefined,
-        ),
-    },
-  );
 }
 
 function showDesktopDataUnavailable(
@@ -679,14 +675,16 @@ async function refreshDesktopConnectorState() {
     return connector;
   } catch (error) {
     if (connectorDiagnosticOwnedBy(diagnosticOwner)) {
-      showDesktopConnectorError(
-        error.message ||
+      renderPageDiagnostic({
+        title: tr('extensionDesktopOffline', 'Desktop Offline'),
+        message:
+          error.message ||
           tr(
             'extensionDesktopBridgeUnavailable',
             'Desktop bridge unavailable.',
-            undefined,
           ),
-      );
+        kind: 'connector',
+      });
     }
     throw error;
   }

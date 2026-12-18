@@ -327,15 +327,18 @@ and `browserProfile` even when null. Status supplies device/state/message-size
 limits. Wrapper extensions are allowed; changes to required fields or meaning need
 a protocol version change.
 
-The desktop displays one approval window per pending browser pairing request.
-The daemon cancels that approval on timeout, browser disconnect, or shutdown.
-The desktop dismisses the window when the approval finishes or is canceled.
-The pairing window uses the desktop Language setting and sizes itself after
-rendering the translated prompt.
+The desktop displays a system dialog for each pending browser pairing request.
+The daemon cancels the request on timeout, browser disconnect, or shutdown.
+The desktop retains each dialog's native handle and dismisses that dialog when
+the request is canceled. Only the approval button grants pairing. On macOS an
+AppKit alert offers Cancel and Allow Recording. Escape cancels the focused
+pairing alert and Return leaves the request pending.
 
 ### Popup and editors
 
 Toolbar opens resolve the original page and fetch a complete daemon summary.
+An unpaired browser with Browser Recall Desktop offline can open the extension
+Options page from the toolbar popup to find desktop downloads.
 Chromium and Firefox prepare the summary before opening and transfer it to the
 popup renderer with a single-use token. Orion registers `popup.html` on active
 tabs and globally. If Orion dispatches a toolbar click despite the tab
