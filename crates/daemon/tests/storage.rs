@@ -306,23 +306,39 @@ async fn load_all_pages_reflects_committed_cache_before_checkpoint_flush() {
     let mut cached_only = PageEntity::new("cached-only".into());
     cached_only.url = Some("https://example.com/cached-only".into());
     cached_only.title = Some("Cached Only".into());
+    cached_only.likes = Some(1);
     storage.apply_effect_to_cache(
         "page:cached-only",
         &EntityEffect::Upsert(Entity::Page(cached_only.clone())),
+    );
+    let mut visit_only = PageEntity::new("visit-only".into());
+    visit_only.url = Some("https://example.com/visit-only".into());
+    visit_only.visit_dates = vec![20260310];
+    storage.apply_effect_to_cache(
+        "page:visit-only",
+        &EntityEffect::Upsert(Entity::Page(visit_only)),
     );
     assert!(!page_path(temp_dir.path(), "cached-only").exists());
 
     let pages = storage.load_all_pages().await.expect("load all pages");
     assert_eq!(pages.get("cached-only"), Some(&cached_only));
+    assert!(!pages.contains_key("visit-only"));
 
     let mut stale_disk = PageEntity::new("stale-disk".into());
     stale_disk.url = Some("https://example.com/stale-disk".into());
     stale_disk.title = Some("Stale Disk".into());
+    stale_disk.likes = Some(1);
     storage
         .save_page("stale-disk", &stale_disk)
         .await
         .expect("save stale disk page");
-    storage.apply_effect_to_cache("page:stale-disk", &EntityEffect::Delete);
+    let mut unretained = stale_disk.clone();
+    unretained.likes = None;
+    unretained.visit_dates = vec![20260310];
+    storage.apply_effect_to_cache(
+        "page:stale-disk",
+        &EntityEffect::Upsert(Entity::Page(unretained)),
+    );
 
     let pages = storage.load_all_pages().await.expect("load all pages");
     assert!(!pages.contains_key("stale-disk"));

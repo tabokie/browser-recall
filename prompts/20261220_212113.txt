@@ -1,0 +1,6 @@
+- Update the product website to use 1.0.4. BTW, doesn't GitHub offer a link to refer to the latest release? So that we don't need to bump the link everytime after a release.
+- Sometimes, when I add the page to a list in extension popup, the first visit date attribute disappears from the UI. Investigate this issue for me, use ~/dev/skills/bugfix to fix it.
+- I think the fix is too complicated. We don't need to guarantee perfect retainment of the visit dates metadata. For uncheckpointed pages it is merely a best-effort information. Your changes to update the retain_page_or_delete seems small and well scoped, but the changes of recover is too costly. What do you think? Don't change anything yet let's discuss.
+- I agree. In addition, let's not display the date in extension popup if it is today, that doesn't provide new information to the user.
+- Tell me about the runtime.rs changes that is still remaining.
+- Fix it

@@ -3162,7 +3162,7 @@ test.describe('Popup list chip behavior', () => {
       );
       await expect(popup.locator('#pageUrl')).toHaveText(url);
       await expect(popup.locator('#attentionGrid .attention-item')).toHaveCount(
-        2,
+        1,
       );
       await expect(
         popup.locator('#attentionGrid .metric-value').last(),
@@ -3543,11 +3543,25 @@ test.describe('Popup list chip behavior', () => {
       }, otherPrepared.popupPath);
       expect.soft(await otherSummary.count()).toBe(0);
       expect.soft(consumed.bootstrap.mode).toBe('dashboard');
-      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#visitsLikesSection')).toBeHidden();
       await expect(popup.locator('#pageTitle')).toHaveText('First visit');
-      await expect(popup.locator('#attentionGrid')).toContainText(
-        await getExtensionMessage(helper, 'extensionFirst'),
-      );
+      await expect
+        .poll(() =>
+          helper.evaluate(
+            (pageUrl) =>
+              chrome.runtime.sendMessage({
+                action: 'getPageSummary',
+                url: pageUrl,
+              }),
+            url,
+          ),
+        )
+        .toMatchObject({
+          success: true,
+          page: {
+            visitDates: expect.arrayContaining([expect.any(Number)]),
+          },
+        });
     }, [
       () => releaseScript.resolve(),
       () => otherSummary?.release(),
@@ -6800,5 +6814,303 @@ test.describe('Popup list chip behavior', () => {
 
     await popup.close();
     await page.close();
+  });
+
+  test('popup hides today first visit date and preserves earlier first visit date across unpin and highlight deletion', async ({
+    extContext,
+    extensionId,
+    setupDir,
+    localServer,
+  }) => {
+    void setupDir;
+    const url = localServer.url('/popup-keep-first-visit-date');
+    const todayUrl = localServer.url('/popup-hide-today-first-visit');
+    const slug = getSlugForUrl(url);
+    const firstVisitTs = new Date(2026, 2, 10, 12, 0, 0).getTime();
+
+    localServer.addPage('/popup-keep-first-visit-date', {
+      title: 'Keep First Visit Date',
+      body: '<p>Highlighted text for list pin regression.</p>',
+    });
+    localServer.addPage('/popup-hide-today-first-visit', {
+      title: 'Hide Today First Visit',
+      body: '<p>Visited for the first time today.</p>',
+    });
+
+    // Seed an earlier-day visit in logs (replayed into in-memory EntityCache with
+    // no page checkpoint on disk).
+    await resetAndSeed(extContext, extensionId, [
+      settingsCheckpoint(),
+      {
+        path: 'logs/prior-device/2026-03-10.jsonl',
+        lines: [
+          {
+            timestamp: firstVisitTs,
+            action: 'visit_page',
+            url,
+            title: 'Keep First Visit Date',
+            referrerUrl: null,
+          },
+        ],
+      },
+    ]);
+
+    const helper = await openHelperPage(extContext, extensionId);
+    const readingCreated = await helper.evaluate(() =>
+      chrome.runtime.sendMessage({ action: 'saveListMeta', name: 'Reading' }),
+    );
+    expect(readingCreated.success).toBe(true);
+    const readingListId = readingCreated.listId;
+    const archiveCreated = await helper.evaluate(() =>
+      chrome.runtime.sendMessage({ action: 'saveListMeta', name: 'Archive' }),
+    );
+    expect(archiveCreated.success).toBe(true);
+    const archiveListId = archiveCreated.listId;
+
+    const page = await extContext.newPage();
+    const todayPage = await extContext.newPage();
+    let popup;
+    await withCleanup(async () => {
+      // Disable recording before opening the tab so the popup relies strictly on
+      // the seeded earlier visit without appending today's visit_page.
+      const paused = await helper.evaluate(() =>
+        chrome.runtime.sendMessage({
+          action: 'setRecordingPaused',
+          paused: true,
+        }),
+      );
+      expect(paused.success).toBe(true);
+      await page.goto(url);
+      await waitForContentScript(helper, page, url);
+      const resumed = await helper.evaluate(() =>
+        chrome.runtime.sendMessage({
+          action: 'setRecordingPaused',
+          paused: false,
+        }),
+      );
+      expect(resumed.success).toBe(true);
+
+      popup = await openPopupForUrl(extContext, extensionId, {
+        url,
+        title: 'Keep First Visit Date',
+      });
+
+      const firstLabel = await getExtensionMessage(helper, 'extensionFirst');
+      const expectedFirstDate = await popup.evaluate(() =>
+        new Date(2026, 2, 10).toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+      );
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(firstLabel);
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      // Pinning the cached visit-only page must preserve its first visit date.
+      const readingChip = popup.locator(
+        `#listChips .list-chip[data-list-id="${readingListId}"]`,
+      );
+      const archiveChip = popup.locator(
+        `#listChips .list-chip[data-list-id="${archiveListId}"]`,
+      );
+      await readingChip.click();
+      await expect(readingChip).toHaveClass(/selected/);
+      await expect
+        .poll(() =>
+          helper.evaluate(
+            (pageUrl) =>
+              chrome.runtime.sendMessage({
+                action: 'getPageSummary',
+                url: pageUrl,
+              }),
+            url,
+          ),
+        )
+        .toMatchObject({
+          success: true,
+          page: {
+            visitDates: [20260310],
+          },
+          lists: expect.arrayContaining([
+            expect.objectContaining({
+              slug: readingListId,
+              containsPage: true,
+            }),
+          ]),
+        });
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      // Unpinning from its only list and pinning to another list must also keep it.
+      await readingChip.click();
+      await expect(readingChip).not.toHaveClass(/selected/);
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      await archiveChip.click();
+      await expect(archiveChip).toHaveClass(/selected/);
+      await expect
+        .poll(() =>
+          helper.evaluate(
+            (pageUrl) =>
+              chrome.runtime.sendMessage({
+                action: 'getPageSummary',
+                url: pageUrl,
+              }),
+            url,
+          ),
+        )
+        .toMatchObject({
+          success: true,
+          page: {
+            visitDates: [20260310],
+          },
+          lists: expect.arrayContaining([
+            expect.objectContaining({
+              slug: archiveListId,
+              containsPage: true,
+            }),
+          ]),
+        });
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      // Deleting the last highlight on a visited page and then pinning it to a list
+      // must also retain its first visit date across the live popup refresh.
+      await archiveChip.click();
+      await expect(archiveChip).not.toHaveClass(/selected/);
+      const createdNote = await helper.evaluate(
+        ({ pageSlug, pageUrl }) =>
+          chrome.runtime.sendMessage({
+            action: 'createNote',
+            pageSlug,
+            url: pageUrl,
+            title: 'Keep First Visit Date',
+            excerpt: ['Highlighted text for list pin regression.'],
+            note: '',
+            cssPath: ['p'],
+          }),
+        { pageSlug: slug, pageUrl: url },
+      );
+      expect(createdNote.success).toBe(true);
+      expect(createdNote.noteSlug).toBeTruthy();
+
+      await popup.close();
+      popup = await openPopupForUrl(extContext, extensionId, {
+        url,
+        title: 'Keep First Visit Date',
+      });
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+      const highlightItem = popup
+        .locator('#highlightList .highlight-item')
+        .first();
+      await highlightItem.locator('.note-action-btn.edit').click();
+      const deleteNoteBtn = highlightItem.locator('.note-action-btn.delete');
+      await expect(deleteNoteBtn).toBeVisible();
+      await deleteNoteBtn.click();
+      await expect(popup.locator('#highlightList .highlight-item')).toHaveCount(
+        0,
+      );
+      await expect(popup.locator('#notesSection')).toBeHidden();
+
+      const readingChipAfterNote = popup.locator(
+        `#listChips .list-chip[data-list-id="${readingListId}"]`,
+      );
+      await readingChipAfterNote.click();
+      await expect(readingChipAfterNote).toHaveClass(/selected/);
+      await expect
+        .poll(() =>
+          helper.evaluate(
+            (pageUrl) =>
+              chrome.runtime.sendMessage({
+                action: 'getPageSummary',
+                url: pageUrl,
+              }),
+            url,
+          ),
+        )
+        .toMatchObject({
+          success: true,
+          page: {
+            visitDates: [20260310],
+          },
+          lists: expect.arrayContaining([
+            expect.objectContaining({
+              slug: readingListId,
+              containsPage: true,
+            }),
+          ]),
+        });
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      // Reopen the popup to verify the rendered UI stays consistent with persisted state.
+      await popup.close();
+      popup = await openPopupForUrl(extContext, extensionId, {
+        url,
+        title: 'Keep First Visit Date',
+      });
+      await expect(
+        popup.locator(`#listChips .list-chip[data-list-id="${readingListId}"]`),
+      ).toHaveClass(/selected/);
+      await expect(popup.locator('#visitsLikesSection')).toBeVisible();
+      await expect(popup.locator('#attentionGrid')).toContainText(
+        expectedFirstDate,
+      );
+
+      // A page visited for the first time today must not render the First date attribute,
+      // even though visitDates is still recorded and preserved when pinning.
+      await popup.close();
+      await todayPage.goto(todayUrl);
+      await waitForContentScript(helper, todayPage, todayUrl);
+      await expect
+        .poll(() =>
+          helper.evaluate(
+            (pageUrl) =>
+              chrome.runtime.sendMessage({
+                action: 'getPageSummary',
+                url: pageUrl,
+              }),
+            todayUrl,
+          ),
+        )
+        .toMatchObject({
+          success: true,
+          page: {
+            visitDates: expect.arrayContaining([expect.any(Number)]),
+          },
+        });
+
+      popup = await openPopupForUrl(extContext, extensionId, {
+        url: todayUrl,
+        title: 'Hide Today First Visit',
+      });
+      await expect(popup.locator('#visitsLikesSection')).toBeHidden();
+      const todayReadingChip = popup.locator(
+        `#listChips .list-chip[data-list-id="${readingListId}"]`,
+      );
+      await todayReadingChip.click();
+      await expect(todayReadingChip).toHaveClass(/selected/);
+      await expect(popup.locator('#visitsLikesSection')).toBeHidden();
+    }, [
+      () => popup?.close(),
+      () => todayPage.close(),
+      () => page.close(),
+      () => helper.close(),
+    ]);
   });
 });

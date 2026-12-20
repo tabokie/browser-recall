@@ -1,6 +1,6 @@
 use crate::storage::Storage;
 use browser_recall_replay::entities::{Entity, NoteEntity, PageEntity, PinEntity, TreeNode};
-use browser_recall_replay::{generate_slug_from_url, LogEntry};
+use browser_recall_replay::{generate_slug_from_url, page_retains_checkpoint, LogEntry};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -274,11 +274,13 @@ impl ReadProjections {
     ) -> Result<BTreeMap<String, PageContextProjection>, String> {
         let mut result = BTreeMap::new();
         for slug in slugs {
+            // Skip uncheckpointed visit-only cached pages so Search/Timeline fall back to logs.
             let Some(page) = self
                 .storage
                 .load_page_coordinated(slug)
                 .await
                 .map_err(|error| error.to_string())?
+                .filter(page_retains_checkpoint)
             else {
                 continue;
             };

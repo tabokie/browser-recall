@@ -1024,7 +1024,9 @@ pub fn page_retains_checkpoint(page: &PageEntity) -> bool {
 }
 
 pub(crate) fn retain_page_or_delete(result: &mut EntityMap, key: String, page: PageEntity) {
-    let effect = if page_retains_checkpoint(&page) {
+    // Keep visited pages in replay state even when their last checkpoint-retaining
+    // relation is removed; disk checkpoint persistence still checks `page_retains_checkpoint`.
+    let effect = if page_retains_checkpoint(&page) || !page.visit_dates.is_empty() {
         EntityEffect::Upsert(Entity::Page(page))
     } else {
         EntityEffect::Delete

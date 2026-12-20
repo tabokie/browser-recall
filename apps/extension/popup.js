@@ -806,9 +806,13 @@ function renderVisitsAndLikes(entry) {
         day: 'numeric',
         year: 'numeric',
       });
+    const now = new Date();
+    const today =
+      now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
     const sorted = [...visitDates].sort((a, b) => a - b);
-    const first = parse(sorted[0]);
-    appendMetric(tr('extensionFirst', 'First'), fmtDate(first));
+    if (sorted[0] !== today) {
+      appendMetric(tr('extensionFirst', 'First'), fmtDate(parse(sorted[0])));
+    }
   }
 
   const likes = entry?.likes || 0;
@@ -1037,9 +1041,10 @@ function bindHighlightActions(container) {
           (n) => n.slug !== noteSlug,
         );
         item.remove();
-        document.getElementById('annotationCount').textContent = String(
-          currentPage.notes.length,
-        ).padStart(2, '0');
+        const count = document.getElementById('annotationCount');
+        if (count) {
+          count.textContent = String(currentPage.notes.length).padStart(2, '0');
+        }
         if (!currentPage.notes.length) hideSection('notesSection');
       }).catch((error) => showErrorBubble(error.message));
     });

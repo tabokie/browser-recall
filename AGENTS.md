@@ -20,6 +20,10 @@ Read [Architecture](docs/ARCHITECTURE.md) for system contracts,
 - Reads use current memory and storage-layer disk reads for uncached records.
   Missing or invalid Browser Recall data must produce explicit errors. Never
   substitute incomplete records or silently treat `{ success: false }` as success.
+- Visit-only pages stay best-effort in `EntityCache` without disk checkpoints
+  (preserved across unpin/delete and non-view sync writes). Bulk and context read
+  projections (`load_all_pages`, `page_context`) return only checkpoint-retaining
+  pages so Timeline and Search count visits from logs.
 - Replay must be idempotent: applying an event twice has the same result as applying
   the event once. Test identifier changes by applying the same event twice.
 - Migrate stored data before changing formats; remove obsolete readers and writers.
@@ -49,7 +53,8 @@ Read [Architecture](docs/ARCHITECTURE.md) for system contracts,
   weaker assertions, or longer deadlines. Distinguish proven causes from hypotheses.
 - Preserve primary failures through diagnostics and teardown. Attempt every cleanup,
   bound subprocess operations, and retain evidence before removing test resources.
-  Give concurrent Playwright commands separate top-level output directories;
+  Give concurrent Playwright commands separate top-level output directories and do
+  not run Playwright concurrently with Vitest suites that write to `test-results/`;
   cleanup by one run can delete another run's artifacts.
 - Inspect focused screenshots before changing layout CSS. Preserve reading position
   during refreshes and use consistent coordinates for virtual scrolling.

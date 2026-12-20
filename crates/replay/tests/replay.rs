@@ -4868,3 +4868,89 @@ async fn delete_add_rule_restore_list_converges_across_all_orderings() {
         assert_eq!(list.rules[0].config.get("pattern"), Some(&json!("test")));
     }
 }
+
+#[tokio::test]
+async fn unpinning_and_repinning_a_visited_page_preserves_visit_dates() {
+    let url = "https://example.com/visited-repin";
+    let slug = generate_slug_from_url(url).expect("slug");
+    let page_key = format!("page:{slug}");
+    let base = BTreeMap::from([
+        (
+            "manifest:name-to-id".to_string(),
+            Entity::NameToId(NameToIdManifest {
+                timestamps: Default::default(),
+                paths: BTreeMap::from([
+                    ("test-device/First".to_string(), "first-id".to_string()),
+                    ("test-device/Second".to_string(), "second-id".to_string()),
+                ]),
+            }),
+        ),
+        (
+            "list:first-id".to_string(),
+            Entity::List(list("first-id", "First")),
+        ),
+        (
+            "list:second-id".to_string(),
+            Entity::List(list("second-id", "Second")),
+        ),
+    ]);
+
+    let visit_ts = 1_710_000_000_000;
+    let state = replay_sequence(
+        base,
+        vec![
+            (
+                LogEntry::VisitPage {
+                    timestamp: visit_ts,
+                    url: url.to_string(),
+                    title: Some("Visited Page".to_string()),
+                    referrer_url: None,
+                },
+                context(),
+            ),
+            (
+                LogEntry::PinToList {
+                    timestamp: visit_ts + 1_000,
+                    name: "First".to_string(),
+                    list_owner: "test-device".to_string(),
+                    urls: vec![url.to_string()],
+                    titles: Some(vec![Some("Visited Page".to_string())]),
+                    source: None,
+                },
+                context(),
+            ),
+            (
+                LogEntry::UnpinFromList {
+                    timestamp: visit_ts + 2_000,
+                    name: "First".to_string(),
+                    list_owner: "test-device".to_string(),
+                    urls: vec![url.to_string()],
+                },
+                context(),
+            ),
+            (
+                LogEntry::PinToList {
+                    timestamp: visit_ts + 3_000,
+                    name: "Second".to_string(),
+                    list_owner: "test-device".to_string(),
+                    urls: vec![url.to_string()],
+                    titles: Some(vec![Some("Visited Page".to_string())]),
+                    source: None,
+                },
+                context(),
+            ),
+        ],
+    )
+    .await;
+
+    let page = match state.get(&page_key) {
+        Some(Entity::Page(page)) => page,
+        _ => panic!("repinned page missing"),
+    };
+    assert_eq!(page.parent_ids, vec!["list:second-id".to_string()]);
+    assert!(
+        !page.visit_dates.is_empty(),
+        "visit_dates must survive unpinning and re-pinning"
+    );
+    assert_eq!(page.created_at, Some(visit_ts));
+}

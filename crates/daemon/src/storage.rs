@@ -119,6 +119,11 @@ impl EntityCache {
         }
     }
 
+    fn remove(&mut self, key: &str) {
+        self.entries.remove(key);
+        self.order.retain(|entry| entry != key);
+    }
+
     fn touch(&mut self, key: &str) {
         self.order.retain(|entry| entry != key);
         self.order.push_back(key.to_string());
@@ -795,43 +800,85 @@ impl Storage {
     }
 
     pub async fn write_sync_files(&self, files: &[(String, String)]) -> io::Result<()> {
+        let mut clear_entity_cache = false;
+        let mut invalidate_highlight_chronology = false;
+        let mut invalidated_note_keys = Vec::new();
         for (path, _) in files {
             let relative = Path::new(path);
-            if relative.as_os_str().is_empty()
-                || relative.is_absolute()
-                || relative
-                    .components()
-                    .any(|component| !matches!(component, std::path::Component::Normal(_)))
-            {
+            if relative.as_os_str().is_empty() || relative.is_absolute() {
                 return Err(invalid_data(format!(
                     "sync file path must be a non-empty relative path: {path}"
                 )));
             }
-            let Some(root) = relative
-                .components()
-                .next()
-                .and_then(|component| match component {
-                    std::path::Component::Normal(value) => value.to_str(),
-                    _ => None,
-                })
-            else {
-                return Err(invalid_data(format!("sync file path is not UTF-8: {path}")));
-            };
-            if !matches!(root, "logs" | "objects" | "views" | "manifest") {
-                return Err(invalid_data(format!(
-                    "sync file path has unsupported root: {path}"
-                )));
+            let mut parts = Vec::new();
+            for component in relative.components() {
+                match component {
+                    std::path::Component::Normal(value) => {
+                        let part = value.to_str().ok_or_else(|| {
+                            invalid_data(format!("sync file path is not UTF-8: {path}"))
+                        })?;
+                        parts.push(part);
+                    }
+                    _ => {
+                        return Err(invalid_data(format!(
+                            "sync file path must be a non-empty relative path: {path}"
+                        )));
+                    }
+                }
+            }
+            match parts.as_slice() {
+                ["views" | "manifest", ..] => clear_entity_cache = true,
+                ["logs", ..] => invalidate_highlight_chronology = true,
+                ["objects", "snapshots", ..] => {}
+                ["objects", "notes", filename] => {
+                    if let Some(stem) = filename.strip_suffix(".json") {
+                        invalidated_note_keys.push(format!("note:{stem}"));
+                    } else {
+                        clear_entity_cache = true;
+                    }
+                }
+                ["objects", ..] => clear_entity_cache = true,
+                _ => {
+                    return Err(invalid_data(format!(
+                        "sync file path has unsupported root: {path}"
+                    )));
+                }
             }
         }
+        let mut write_result = Ok(());
+        let mut wrote_any = false;
         for (path, content) in files {
-            let path = self.root().join(path);
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent).await?;
+            let disk_path = self.root().join(path);
+            if let Some(parent) = disk_path.parent() {
+                if let Err(error) = fs::create_dir_all(parent).await {
+                    write_result = Err(error);
+                    break;
+                }
             }
-            fs::write(path, content).await?;
+            match fs::write(disk_path, content).await {
+                Ok(()) => wrote_any = true,
+                Err(error) => {
+                    write_result = Err(error);
+                    break;
+                }
+            }
         }
-        self.clear_cache();
-        Ok(())
+        if wrote_any {
+            if clear_entity_cache {
+                self.clear_cache();
+            } else {
+                if invalidate_highlight_chronology {
+                    self.invalidate_highlight_chronology();
+                }
+                if !invalidated_note_keys.is_empty() {
+                    let mut cache = self.inner.cache.lock();
+                    for key in invalidated_note_keys {
+                        cache.remove(&key);
+                    }
+                }
+            }
+        }
+        write_result
     }
 
     pub async fn list_history_files(&self, include_sizes: bool) -> io::Result<HistoryFileListing> {
@@ -989,12 +1036,14 @@ impl Storage {
             Err(error) => return Err(error),
         }
 
+        // Only overlay checkpoint-retaining pages; uncheckpointed visit-only pages stay
+        // single-page best-effort cache entries so bulk readers rely on logs for them.
         for (slug, cached) in self.cached_page_overlay() {
             match cached {
-                Some(page) => {
+                Some(page) if page_retains_checkpoint(&page) => {
                     result.insert(slug, page);
                 }
-                None => {
+                _ => {
                     result.remove(&slug);
                 }
             }
@@ -1173,7 +1222,8 @@ impl Storage {
             self.save_page(slug, &page).await
         } else {
             remove_if_exists(self.page_path(slug)).await?;
-            self.cache_put(format!("page:{slug}"), None);
+            let cached = (!page.visit_dates.is_empty()).then_some(Entity::Page(page));
+            self.cache_put(format!("page:{slug}"), cached);
             Ok(())
         }
     }
