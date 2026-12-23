@@ -464,6 +464,68 @@ h1 em {
   gap: 10px;
   padding-inline: 16px;
 }
+.install-command {
+  margin-top: 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.install-command-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.install-command-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+  direction: ltr;
+}
+.install-command code {
+  flex: 1;
+  min-width: 0;
+  font:
+    13px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.copy-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-block: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .copy-button {
+    width: 32px;
+    height: 32px;
+    margin-block: -6px;
+  }
+}
+.copy-button:hover {
+  color: var(--orange);
+}
+.copy-button:focus-visible {
+  outline-offset: 0;
+}
+.copy-button .copied-icon,
+.copy-button[data-state='copied'] .copy-icon {
+  display: none;
+}
+.copy-button[data-state='copied'] .copied-icon {
+  display: block;
+}
 .release-link {
   margin-top: 12px;
   font-size: 14px;

@@ -133,3 +133,18 @@ test.skipIf(process.platform === 'win32')(
     ).toBe(9);
   },
 );
+
+test('a Homebrew dry run skips every job that builds or publishes', () => {
+  const jobs = Object.fromEntries(
+    workflow
+      .split('\njobs:\n')[1]
+      .split(/\n(?=  [\w-]+:\n)/)
+      .map((job) => [job.trim().split(':')[0], job]),
+  );
+  expect(jobs.prepare).toContain('if: ${{ !inputs.homebrew-dry-run }}');
+  for (const [name, job] of Object.entries(jobs)) {
+    if (name === 'prepare' || name === 'update-homebrew-tap') continue;
+    expect(job, name).toContain('needs:');
+    expect(job, name).not.toMatch(/always\(\)|cancelled\(\)/);
+  }
+});

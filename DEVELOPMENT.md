@@ -234,6 +234,30 @@ Recall.app in Applications from the matching disk image, eject the image, and
 reopen. On Windows, run the new setup executable. Closing the window only hides
 the application.
 
+### Homebrew cask
+
+[`tabokie/homebrew-tap`](https://github.com/tabokie/homebrew-tap) publishes the
+macOS disk images as a Homebrew cask. Users run `brew tap tabokie/tap` and
+`brew install --cask tabokie/tap/browser-recall`.
+After a stable release, the `update-homebrew-tap` job verifies the published disk
+images against `SHA256SUMS`, runs `scripts/update-homebrew-cask.mjs` to set the
+cask version and both checksums, and pushes `Casks/browser-recall.rb` to the tap's
+`main` branch. Draft and prerelease runs skip it.
+
+The job reads the deploy key `HOMEBREW_TAP_DEPLOY_KEY` from the `homebrew-tap`
+environment, which is restricted to `main`; the matching public key is a deploy key
+with write access on the tap. To rotate it, generate a new Ed25519 key pair, replace
+the deploy key on the tap, and update the environment secret. If the job fails after
+publication, fix the cause and re-run the failed job; the update is idempotent.
+
+To check the credentials and cask update without releasing, run **Actions → Release →
+Run workflow** on `main` with `homebrew-dry-run` selected. It skips every build and
+publish job, applies the update for the latest published release, and ends with
+`git push --dry-run`, so the tap is never changed.
+
+Changes to the cask's other fields, such as `zap` paths, are made in the tap, whose
+`brew test-bot` workflow audits every push.
+
 ## Verification
 
 Run focused checks while editing and `npm run ci` before committing code. For
@@ -342,6 +366,7 @@ npm run test:website
 ```
 
 Open `http://127.0.0.1:4173/browser-recall/`; restart preview after source edits.
+Stop the preview before `npm run test:website`; the test server uses the same port.
 The demos use production presentation modules with fictional data. Tests cover
 navigation, mobile layouts, scrolling, screenshots, and installation links.
 Mobile WebKit wheel checks do not establish native Safari swipe behavior.

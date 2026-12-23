@@ -489,7 +489,8 @@ Local, release, and disk-image builds share staging, signing, verification, and
 atomic output replacement. One product version spans manifests, Cargo/npm metadata,
 lockfiles, and release tags. Release publishes Windows NSIS, macOS arm64/x64 disk
 images and updater archives, both extension ZIPs, signatures, update metadata,
-and checksums.
+and checksums. After a stable release, it updates the Homebrew cask in
+`tabokie/homebrew-tap` with the disk image version and checksums.
 
 On pushes to `main` and manual runs, continuous integration (CI) tests installation
 and updates on every release platform using disposable signing keys. CI also

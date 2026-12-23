@@ -138,6 +138,7 @@ Paths below are relative to `scripts/` unless stated otherwise.
 | `finalize-macos-app-bundle.mjs`, `verify-macos-app-bundle.mjs`                                    | macOS signing and verification                             |
 | `verify-macos-release.mjs`                                                                        | Disk image, updater archive, and notarization verification |
 | `lib/desktop-disk-image.mjs`, `create-update-manifest.mjs`                                        | Disk images and updater metadata                           |
+| `update-homebrew-cask.mjs`                                                                        | Homebrew cask version and disk image checksums             |
 | `verify-update/`                                                                                  | Updater package signature verification                     |
 | `prepare-ci-release.mjs`, `verify-windows-installed-executable.mjs`                               | Disposable signing setup and installer payload comparison  |
 | `lib/product-version.mjs`, `lib/build-timing.mjs`                                                 | Version validation and phase timing                        |
@@ -165,7 +166,8 @@ Paths below are relative to `scripts/` unless stated otherwise.
 | `generate-website-finder.mjs`                                                                     | Finder sample files generated with production replay       |
 
 Website sections and demo sizing live in `website/index.html`, `website/styles.css`,
-and `website/main.js`. Embedded presentation lives in `website/demos/`.
+and `website/main.js`; `main.js` also enables the install-command copy buttons.
+Embedded presentation lives in `website/demos/`.
 `website/locale.js` handles language detection and the header picker using the
 product locale registry. `website/locales/` supplies the landing page and Finder
 translations, which the website build checks against the keys in the English HTML
@@ -183,7 +185,7 @@ provided by the website deployment.
 | ------------------------------------------------------- | --------------------------------------------------- |
 | `.github/workflows/ci.yml`                              | Push, pull request, and manual verification         |
 | `.github/workflows/desktop-release-validation.yml`      | CI installation, updates, and platform regressions  |
-| `.github/workflows/release.yml`                         | Release commit validation, signing, and publication |
+| `.github/workflows/release.yml`                         | Release checks, signing, publication, Homebrew cask |
 | `.github/workflows/website.yml`                         | Website checks and GitHub Pages deployment          |
 | `package.json`, `rust-toolchain.toml`, `.gitattributes` | Commands, Rust pin, checkout line endings           |
 

@@ -15,6 +15,9 @@ test('each desktop installer opens the matching published asset with JavaScript 
     );
   }
   await page.goto('./#get-started');
+  await expect(page.getByRole('button', { name: 'Copy command' })).toHaveCount(
+    0,
+  );
   for (const { label, browser_download_url: url } of desktopInstallers) {
     await expect(
       page.getByRole('link', { name: label, exact: true }),

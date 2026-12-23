@@ -72,6 +72,13 @@ Install both the desktop app and the browser extension.
 
 Download the desktop app for Apple Silicon Macs, Intel Macs, or Windows from the [latest GitHub release](https://github.com/tabokie/browser-recall/releases/latest), or [build from source](DEVELOPMENT.md#build-and-run).
 
+On macOS, [Homebrew](https://brew.sh/) installs the same signed app:
+
+```sh
+brew tap tabokie/tap
+brew install --cask tabokie/tap/browser-recall
+```
+
 Browser extension is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/bgghgkobpfgcinpjjeeconciefclpdgp) and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/browser-recall-connector/). Edge and Orion are supported using the Chromium extension.
 
 ## Alternatives

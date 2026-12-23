@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { updateHomebrewCask } from '../../scripts/update-homebrew-cask.mjs';
 
 test('release manifest CLI requires the complete signed package set and produces platform download URLs', () => {
   const root = path.resolve(import.meta.dirname, '../..');
@@ -83,4 +84,44 @@ test('release manifest CLI requires the complete signed package set and produces
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+test('Homebrew cask update replaces only the version and both disk image checksums', () => {
+  const hash = (digit) => digit.repeat(64);
+  const cask = [
+    'cask "browser-recall" do',
+    '  arch arm: "arm64", intel: "x64"',
+    '',
+    '  version "1.0.4"',
+    `  sha256 arm:   "${hash('a')}",`,
+    `         intel: "${hash('b')}"`,
+    '',
+    '  url "https://example.test/v#{version}/browser-recall-v#{version}-macos-#{arch}.dmg"',
+    'end',
+    '',
+  ].join('\n');
+  const checksums = [
+    `${hash('c')}  browser-recall-v1.0.5-macos-arm64.dmg`,
+    `${hash('d')}  browser-recall-v1.0.5-macos-x64.dmg`,
+    `${hash('e')}  browser-recall-v1.0.5-windows-x64-setup.exe`,
+    '',
+  ].join('\n');
+  const update = (overrides) =>
+    updateHomebrewCask({ cask, checksums, version: '1.0.5', ...overrides });
+
+  expect(update()).toBe(
+    cask
+      .replace('1.0.4', '1.0.5')
+      .replace(hash('a'), hash('c'))
+      .replace(hash('b'), hash('d')),
+  );
+  expect(() => update({ version: '1.0.6' })).toThrow(/exactly once/);
+  expect(() =>
+    update({
+      checksums: `${checksums}${hash('f')}  browser-recall-v1.0.5-macos-x64.dmg\n`,
+    }),
+  ).toThrow(/exactly once/);
+  expect(() => update({ cask: cask.replace('version', 'release') })).toThrow(
+    /no version line/,
+  );
 });

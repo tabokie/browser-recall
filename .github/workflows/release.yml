@@ -11,6 +11,10 @@ on:
         description: Mark the release as a prerelease
         type: boolean
         default: false
+      homebrew-dry-run:
+        description: Check the Homebrew tap update against the latest published release without building or publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +25,7 @@ concurrency:
 
 jobs:
   prepare:
+    if: ${{ !inputs.homebrew-dry-run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -392,6 +397,97 @@ jobs:
             --repo "$GH_REPO" --target "$GITHUB_SHA" \
             --title "Browser Recall $RELEASE_TAG" --notes-file release-notes.md \
             --draft="$RELEASE_DRAFT" --prerelease="$RELEASE_PRERELEASE"
+
+  update-homebrew-tap:
+    name: Update the Homebrew cask
+    needs: [prepare, publish]
+    # A dry run skips prepare and publish, so the job cannot rely on their success.
+    if: ${{ !cancelled() && (inputs.homebrew-dry-run || (needs.publish.result == 'success' && !inputs.draft && !inputs.prerelease)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: homebrew-tap
+    permissions:
+      contents: read
+    env:
+      DRY_RUN: ${{ inputs.homebrew-dry-run }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the Homebrew tap deploy key
+        env:
+          DEPLOY_KEY_CONFIGURED: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY != '' }}
+        run: |
+          if [[ "$DEPLOY_KEY_CONFIGURED" != true ]]; then
+            echo '::error::Set HOMEBREW_TAP_DEPLOY_KEY in the homebrew-tap environment to a deploy key with write access to the tap.'
+            exit 1
+          fi
+
+      - name: Resolve the release tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARED_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if [[ "$DRY_RUN" == true ]]; then
+            tag=$(gh release view --json tagName --jq .tagName)
+          else
+            tag=$PREPARED_TAG
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected release tag: $tag"
+            exit 1
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Updating the cask for $tag."
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          ref: main
+          path: homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+      - name: Verify the published disk images against the checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$RELEASE_TAG" --dir release-assets \
+            --pattern SHA256SUMS --pattern '*-macos-*.dmg'
+          (cd release-assets && sha256sum --check --ignore-missing SHA256SUMS)
+
+      - name: Update the cask version and checksums
+        run: node scripts/update-homebrew-cask.mjs homebrew-tap/Casks/browser-recall.rb release-assets/SHA256SUMS "${RELEASE_TAG#v}"
+
+      - name: Push the cask update
+        shell: bash
+        working-directory: homebrew-tap
+        run: |
+          changed=true
+          git diff --quiet -- Casks/browser-recall.rb && changed=false
+          if [[ "$changed" == false && "$DRY_RUN" != true ]]; then
+            echo "The cask already points to $RELEASE_TAG."
+            exit 0
+          fi
+          if [[ "$changed" == true ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit --message "browser-recall $RELEASE_TAG" -- Casks/browser-recall.rb
+          fi
+          # A dry run still connects with the deploy key to prove it can push.
+          if [[ "$DRY_RUN" == true ]]; then
+            git push --dry-run origin HEAD:main
+          else
+            git push origin HEAD:main
+          fi
 
   refresh-website:
     name: Refresh website installer links

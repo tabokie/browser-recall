@@ -786,3 +786,79 @@ test('product information, screenshots, and installation links work without Java
   }
   await context.close();
 });
+
+test('a Homebrew command can be partly selected with the mouse', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Mouse selection is a desktop interaction');
+  const text = 'brew tap tabokie/tap';
+  await page.goto('./#get-started');
+  const box = await page.getByText(text, { exact: true }).boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, y, { steps: 5 });
+  await page.mouse.up();
+  const selection = await page.evaluate(() => getSelection().toString());
+  expect(selection).not.toBe('');
+  expect(text.startsWith(selection)).toBe(true);
+  expect(selection).not.toBe(text);
+});
+
+const homebrewCommands = [
+  'brew tap tabokie/tap',
+  'brew install --cask tabokie/tap/browser-recall',
+];
+
+test('each Homebrew command has a button that copies exactly that command', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Playwright reads the clipboard in Chromium',
+  );
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./#get-started');
+  const status = page.locator('.install-command').getByRole('status');
+  for (const command of homebrewCommands) {
+    const line = page
+      .locator('.install-command-line')
+      .filter({ has: page.getByText(command, { exact: true }) });
+    await line.getByRole('button', { name: 'Copy command' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      command,
+    );
+    await expect(status).toHaveText('Copied');
+    await expect(line.locator('.copy-button')).toHaveAttribute(
+      'data-state',
+      'copied',
+    );
+  }
+  await page.goto('./?lang=ja#get-started');
+  await page.getByRole('button', { name: 'コマンドをコピー' }).first().click();
+  await expect(status).toHaveText('コピーしました');
+});
+
+test('a failed copy leaves the command selected and says so', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    }),
+  );
+  await page.goto('./#get-started');
+  const [command] = homebrewCommands;
+  await page
+    .locator('.install-command-line')
+    .filter({ has: page.getByText(command, { exact: true }) })
+    .getByRole('button', { name: 'Copy command' })
+    .click();
+  await expect(page.locator('.install-command').getByRole('status')).toHaveText(
+    /^Copy failed/,
+  );
+  expect(await page.evaluate(() => getSelection().toString())).toBe(command);
+});

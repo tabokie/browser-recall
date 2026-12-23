@@ -1,0 +1,14 @@
+- App store review has been "Waiting for Review" for nearly a month now. How can we make progress on the review? Search the web and reddit in specific for some information.
+- Check the information for me in the Edge Beta browser of my own. I have opened the app store connect page.
+- [Image #1] Choose which reason to contact?
+- Can we add the app to homebrew?
+- What is the meaning of "tap"?
+- Go ahead do that, use my browser to operate GitHub directly.
+- Update README and website.
+- Update the tap repository README to be not just for browser-recall, but a shared repo for potentially other packages in the future.
+- Open the updated website on localhost
+- The cursor copy doesn't work inside the code section, it flickers a lot
+- Add a copy icon to copy the line after each command
+- The user has requested a code review via the /review command. Use the task tool with agent_type: "code-review" to perform a code review.
+- Review
+- Stop it. Then /finish
